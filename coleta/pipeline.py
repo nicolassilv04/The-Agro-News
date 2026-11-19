@@ -1,5 +1,5 @@
 """
-Pipeline de execução do ciclo de coleta de notícias.
+Pipeline de execução do ciclo de coleta de notícias do ecossistema The Agro News.
 Orquestra a descoberta preliminar, a verificação prévia no banco contra duplicatas,
 a extração limpa e o registro de métricas e auditoria.
 Sprint 2 - Dupla A (Card 8.7 / US-1, US-2, US-7).
@@ -7,7 +7,7 @@ Sprint 2 - Dupla A (Card 8.7 / US-1, US-2, US-7).
 
 import logging
 from datetime import datetime, timezone
-from typing import Dict, Any, Optional
+from typing import Dict, Any, Optional, List
 
 from coleta.db import DatabaseManager
 from coleta.scrapers import AgroScraper
@@ -25,10 +25,16 @@ class PipelineColeta:
         self.db = db or DatabaseManager()
         self.scraper = scraper or AgroScraper()
 
-    def executar_ciclo(self, limite_por_portal: int = 15) -> Dict[str, Any]:
+    def executar_ciclo(
+        self,
+        limite_por_portal: int = 10,
+        categoria_filtro: Optional[str] = None,
+        portais_especificos: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
         """
-        Executa uma rodada completa de coleta nos 5 portais.
-        Retorna o resumo estatístico da rodada.
+        Executa uma rodada completa de coleta nos portais configurados (~50 sites).
+        Permite filtrar por vertical (brasil, pecuaria, business, international).
+        Retorna o resumo estatístico da rodada com métricas completas de auditoria.
         """
         inicio_em = datetime.now(timezone.utc)
         logger.info("=== INÍCIO DO CICLO DE COLETA: %s ===", inicio_em.isoformat())
@@ -45,7 +51,17 @@ class PipelineColeta:
             "portais": {},
         }
 
-        portais_alvo = list(PORTAIS_CONFIG.keys())
+        # Selecionar portais a coletar
+        if portais_especificos:
+            portais_alvo = [p for p in portais_especificos if p in PORTAIS_CONFIG]
+        elif categoria_filtro:
+            portais_alvo = [
+                p for p, cfg in PORTAIS_CONFIG.items() if cfg.get("categoria") == categoria_filtro
+            ]
+        else:
+            portais_alvo = list(PORTAIS_CONFIG.keys())
+
+        logger.info("Total de portais selecionados para este ciclo: %d", len(portais_alvo))
 
         for portal_nome in portais_alvo:
             portal_stats = {
@@ -63,7 +79,7 @@ class PipelineColeta:
                 metricas["total_encontradas"] += len(candidatos)
 
                 if not candidatos:
-                    logger.warning("[%s] Nenhum link candidato encontrado nesta rodada.", portal_nome)
+                    logger.debug("[%s] Nenhum link candidato encontrado nesta rodada.", portal_nome)
                     metricas["portais"][portal_nome] = portal_stats
                     continue
 
@@ -101,6 +117,8 @@ class PipelineColeta:
                             lead=artigo.lead,
                             corpo_texto=artigo.corpo_texto,
                             publicado_em=artigo.publicado_em,
+                            categoria=artigo.categoria,
+                            idioma=artigo.idioma,
                         )
 
                         if inserido:
@@ -142,7 +160,7 @@ class PipelineColeta:
                 portal_stats["erros"],
             )
 
-        # 4. Finalização e registro de métricas
+        # 4. Finalização e registro de métricas de ciclo
         fim_em = datetime.now(timezone.utc)
         duracao = (fim_em - inicio_em).total_seconds()
         metricas["fim_em"] = fim_em.isoformat()

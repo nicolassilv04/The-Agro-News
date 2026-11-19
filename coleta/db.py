@@ -2,6 +2,7 @@
 Camada de persistência e banco de dados para o pipeline de coleta.
 Suporta SQLite nativo (padrão) e PostgreSQL com restrição de unicidade na URL.
 Sprint 2 - Dupla A (Cards 8.1 e 8.7 / US-1, US-2, US-7).
+Suporte a segmentação por verticais de notícias (categoria/idioma).
 """
 
 import json
@@ -44,7 +45,7 @@ class DatabaseManager:
         with self.get_connection() as conn:
             cursor = conn.cursor()
 
-            # Tabela de artigos (conforme especificação da seção 8.1 do PRD)
+            # Tabela de artigos (com suporte a categoria da vertical: brasil, pecuaria, business, international)
             cursor.execute("""
                 CREATE TABLE IF NOT EXISTS artigos (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -54,14 +55,27 @@ class DatabaseManager:
                     lead TEXT,
                     corpo_texto TEXT NOT NULL,
                     publicado_em TEXT,
+                    categoria TEXT DEFAULT 'geral',
+                    idioma TEXT DEFAULT 'pt',
                     processado_status TEXT DEFAULT 'pendente',
                     criado_em TEXT NOT NULL
                 );
             """)
 
+            # Migração suave: verificar se as colunas categoria e idioma já existem
+            cursor.execute("PRAGMA table_info(artigos);")
+            colunas = {row["name"] for row in cursor.fetchall()}
+            if "categoria" not in colunas:
+                cursor.execute("ALTER TABLE artigos ADD COLUMN categoria TEXT DEFAULT 'geral';")
+            if "idioma" not in colunas:
+                cursor.execute("ALTER TABLE artigos ADD COLUMN idioma TEXT DEFAULT 'pt';")
+
             # Índice dedicado para busca instantânea de URL
             cursor.execute("""
                 CREATE INDEX IF NOT EXISTS idx_artigos_url ON artigos(url);
+            """)
+            cursor.execute("""
+                CREATE INDEX IF NOT EXISTS idx_artigos_categoria ON artigos(categoria);
             """)
 
             # Tabela de auditoria de execuções do agendador
@@ -129,6 +143,8 @@ class DatabaseManager:
         lead: Optional[str],
         corpo_texto: str,
         publicado_em: Optional[str] = None,
+        categoria: str = "geral",
+        idioma: str = "pt",
         processado_status: str = "pendente",
     ) -> bool:
         """
@@ -147,8 +163,8 @@ class DatabaseManager:
                     """
                     INSERT INTO artigos (
                         portal_nome, url, titulo, lead, corpo_texto,
-                        publicado_em, processado_status, criado_em
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                        publicado_em, categoria, idioma, processado_status, criado_em
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT(url) DO NOTHING;
                     """,
                     (
@@ -158,6 +174,8 @@ class DatabaseManager:
                         (lead or "").strip() or None,
                         corpo_texto.strip(),
                         publicado_em,
+                        categoria,
+                        idioma,
                         processado_status,
                         criado_em,
                     ),
@@ -230,6 +248,14 @@ class DatabaseManager:
             por_portal = {row["portal_nome"]: row["qtd"] for row in cursor.fetchall()}
 
             cursor.execute("""
+                SELECT categoria, COUNT(*) AS qtd
+                FROM artigos
+                GROUP BY categoria
+                ORDER BY qtd DESC;
+            """)
+            por_categoria = {row["categoria"]: row["qtd"] for row in cursor.fetchall()}
+
+            cursor.execute("""
                 SELECT * FROM coleta_execucoes
                 ORDER BY id DESC
                 LIMIT 1;
@@ -240,5 +266,6 @@ class DatabaseManager:
             return {
                 "total_artigos": total_artigos,
                 "artigos_por_portal": por_portal,
+                "artigos_por_categoria": por_categoria,
                 "ultima_execucao": ultima_exec,
             }

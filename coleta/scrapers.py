@@ -1,11 +1,6 @@
 """
-Módulo de scrapers para os 5 portais agro de referência:
-- TheAgriBiz
-- AgFeed
-- Agrolink
-- Canal Rural
-- Notícias Agrícolas
-
+Módulo de scrapers para o catálogo expandido de portais agro (verticais Brasil, Pecuária, Business e International).
+Suporta leitura direta de RSS (alta fidelidade) e fallback inteligente com Trafilatura/BeautifulSoup.
 Sprint 2 - Dupla A (Cards 8.1 e 8.7 / US-1, US-7, US-13).
 """
 
@@ -28,14 +23,24 @@ logger = logging.getLogger("coleta.scrapers")
 class ArticleCandidate:
     """Representa um link de matéria descoberto na etapa preliminar."""
 
-    def __init__(self, portal_nome: str, url: str, titulo_sugerido: str = "", publicado_em: Optional[str] = None):
+    def __init__(
+        self,
+        portal_nome: str,
+        url: str,
+        titulo_sugerido: str = "",
+        publicado_em: Optional[str] = None,
+        categoria: str = "geral",
+        idioma: str = "pt",
+    ):
         self.portal_nome = portal_nome
         self.url = url.strip()
         self.titulo_sugerido = titulo_sugerido.strip()
         self.publicado_em = publicado_em
+        self.categoria = categoria
+        self.idioma = idioma
 
     def __repr__(self) -> str:
-        return f"<ArticleCandidate {self.portal_nome}: {self.url}>"
+        return f"<ArticleCandidate [{self.categoria}] {self.portal_nome}: {self.url}>"
 
 
 class ScrapedArticle:
@@ -49,6 +54,8 @@ class ScrapedArticle:
         lead: Optional[str],
         corpo_texto: str,
         publicado_em: Optional[str] = None,
+        categoria: str = "geral",
+        idioma: str = "pt",
     ):
         self.portal_nome = portal_nome
         self.url = url.strip()
@@ -56,14 +63,16 @@ class ScrapedArticle:
         self.lead = (lead or "").strip() or None
         self.corpo_texto = corpo_texto.strip()
         self.publicado_em = publicado_em
+        self.categoria = categoria
+        self.idioma = idioma
 
     def __repr__(self) -> str:
-        return f"<ScrapedArticle {self.portal_nome}: {self.titulo[:30]}... ({len(self.corpo_texto)} chars)>"
+        return f"<ScrapedArticle [{self.categoria}] {self.portal_nome}: {self.titulo[:30]}... ({len(self.corpo_texto)} chars)>"
 
 
 class AgroScraper:
     """
-    Coletor unificado para os portais do setor do agronegócio.
+    Coletor unificado e resiliente para o ecossistema expandido de portais do agronegócio.
     Implementa descoberta rápida por RSS/HTML e extração de conteúdo limpo.
     """
 
@@ -72,7 +81,7 @@ class AgroScraper:
         self.session = requests.Session()
         self.session.headers.update(REQUEST_HEADERS)
 
-    def descobrir_candidatos(self, portal_nome: str, limite: int = 20) -> List[ArticleCandidate]:
+    def descobrir_candidatos(self, portal_nome: str, limite: int = 15) -> List[ArticleCandidate]:
         """
         Descobre links recentes no portal via feed RSS (preferencial) ou varredura de links da home.
         Retorna uma lista de ArticleCandidate para triagem preliminar no banco.
@@ -82,11 +91,15 @@ class AgroScraper:
             logger.warning("Configuração não encontrada para o portal: %s", portal_nome)
             return []
 
+        categoria = config.get("categoria", "geral")
+        idioma = config.get("idioma", "pt")
+        feed_url = config.get("feed_url")
+        base_url = config.get("url_base")
+
         candidatos: List[ArticleCandidate] = []
         urls_vistas = set()
 
-        # 1. Tentativa via Feed RSS
-        feed_url = config.get("feed_url")
+        # 1. Tentativa prioritária via Feed RSS
         if feed_url:
             try:
                 resp = self.session.get(feed_url, timeout=self.timeout)
@@ -98,31 +111,48 @@ class AgroScraper:
                             urls_vistas.add(link)
                             titulo = entry.get("title", "")
                             pub_date = entry.get("published", entry.get("updated"))
-                            candidatos.append(ArticleCandidate(portal_nome, link, titulo, pub_date))
+                            candidatos.append(
+                                ArticleCandidate(
+                                    portal_nome=portal_nome,
+                                    url=link,
+                                    titulo_sugerido=titulo,
+                                    publicado_em=pub_date,
+                                    categoria=categoria,
+                                    idioma=idioma,
+                                )
+                            )
                     if candidatos:
                         logger.info("[%s] %d links descobertos via RSS", portal_nome, len(candidatos))
                         return candidatos
             except Exception as exc:
                 logger.warning("[%s] Falha ao coletar feed RSS (%s): %s", portal_nome, feed_url, exc)
 
-        # 2. Fallback: Varredura HTML da página inicial
-        base_url = config["url_base"]
-        try:
-            resp = self.session.get(base_url, timeout=self.timeout)
-            if resp.status_code == 200:
-                soup = BeautifulSoup(resp.content, "html.parser")
-                for a_tag in soup.find_all("a", href=True):
-                    href = a_tag["href"].strip()
-                    full_url = urljoin(base_url, href)
-                    if full_url not in urls_vistas and self._is_valid_article_url(portal_nome, full_url):
-                        urls_vistas.add(full_url)
-                        titulo = a_tag.get_text(strip=True)
-                        candidatos.append(ArticleCandidate(portal_nome, full_url, titulo))
-                        if len(candidatos) >= limite:
-                            break
-                logger.info("[%s] %d links descobertos via HTML da home", portal_nome, len(candidatos))
-        except Exception as exc:
-            logger.error("[%s] Falha ao varrer HTML da home (%s): %s", portal_nome, base_url, exc)
+        # 2. Fallback: Varredura HTML da página inicial/seção
+        if base_url:
+            try:
+                resp = self.session.get(base_url, timeout=self.timeout)
+                if resp.status_code == 200:
+                    soup = BeautifulSoup(resp.content, "html.parser")
+                    for a_tag in soup.find_all("a", href=True):
+                        href = a_tag["href"].strip()
+                        full_url = urljoin(base_url, href)
+                        if full_url not in urls_vistas and self._is_valid_article_url(portal_nome, full_url):
+                            urls_vistas.add(full_url)
+                            titulo = a_tag.get_text(strip=True)
+                            candidatos.append(
+                                ArticleCandidate(
+                                    portal_nome=portal_nome,
+                                    url=full_url,
+                                    titulo_sugerido=titulo,
+                                    categoria=categoria,
+                                    idioma=idioma,
+                                )
+                            )
+                            if len(candidatos) >= limite:
+                                break
+                    logger.info("[%s] %d links descobertos via HTML da home", portal_nome, len(candidatos))
+            except Exception as exc:
+                logger.error("[%s] Falha ao varrer HTML da home (%s): %s", portal_nome, base_url, exc)
 
         return candidatos
 
@@ -195,6 +225,8 @@ class AgroScraper:
                 lead=lead,
                 corpo_texto=texto_limpo,
                 publicado_em=publicado_em or datetime.now(timezone.utc).isoformat(),
+                categoria=candidato.categoria,
+                idioma=candidato.idioma,
             )
 
         except Exception as exc:
@@ -207,34 +239,25 @@ class AgroScraper:
         path = parsed.path.lower()
 
         # Ignorar recursos estáticos
-        if any(path.endswith(ext) for ext in [".jpg", ".jpeg", ".png", ".gif", ".pdf", ".svg", ".css", ".js"]):
+        if any(path.endswith(ext) for ext in [".jpg", ".jpeg", ".png", ".gif", ".pdf", ".svg", ".css", ".js", ".mp4", ".mp3"]):
             return False
 
         # Ignorar páginas institucionais e navegação
         termos_bloqueados = [
-            "/categoria/", "/tag/", "/author/", "/autor/", "/contato", "/sobre",
-            "/anuncie", "/termos", "/privacidade", "/page/", "/login", "/assine",
-            "/newsletter", "#", "whatsapp.com", "facebook.com", "twitter.com",
-            "youtube.com", "instagram.com", "linkedin.com", "tiktok.com"
+            "/categoria/", "/category/", "/tag/", "/tags/", "/author/", "/autor/", "/contato", "/contact",
+            "/sobre", "/about", "/anuncie", "/advertise", "/termos", "/terms", "/privacidade", "/privacy",
+            "/page/", "/login", "/assine", "/subscribe", "/newsletter", "#", "whatsapp.com",
+            "facebook.com", "twitter.com", "youtube.com", "instagram.com", "linkedin.com", "tiktok.com"
         ]
         if any(termo in url.lower() for termo in termos_bloqueados):
             return False
 
-        # Validação específica de domínio
-        netloc = parsed.netloc.lower()
-        if portal_nome == "TheAgriBiz" and "theagribiz.com" in netloc:
-            return len(path) > 5 and not path.endswith("/feed/")
-        elif portal_nome == "AgFeed" and "agfeed.com.br" in netloc:
-            return len(path) > 5 and not path.endswith("/feed/")
-        elif portal_nome == "Agrolink" and "agrolink.com.br" in netloc:
-            return "/noticias/" in path
-        elif portal_nome == "Canal Rural" and "canalrural.com.br" in netloc:
-            return len(path) > 10 and not path.endswith("/feed/")
-        elif portal_nome == "Notícias Agrícolas" and "noticiasagricolas.com.br" in netloc:
-            return "/noticias/" in path
+        # Regras específicas conhecidas
+        if portal_nome in ("Agrolink", "Notícias Agrícolas") and "/noticias/" not in path:
+            return False
 
-        # Padrão genérico se couber no domínio
-        return bool(path and len(path) > 8)
+        # Padrão genérico: caminhos com estrutura de matéria
+        return bool(path and len(path) > 8 and not path.endswith("/feed/"))
 
     def _limpar_ruido_editorial(self, texto: str) -> str:
         """Remove links 'leia também', avisos de cookies e rodapés institucionais."""
@@ -245,6 +268,9 @@ class AgroScraper:
             r"Inscreva-se na nossa newsletter.*$",
             r"Todos os direitos reservados.*$",
             r"Siga o .* nas redes sociais.*$",
+            r"Read more:.*$",
+            r"Sign up for our newsletter.*$",
+            r"All rights reserved.*$",
         ]
         texto_limpo = texto
         for padrao in padroes_ruido:

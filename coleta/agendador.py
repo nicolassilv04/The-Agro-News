@@ -1,6 +1,6 @@
 """
 Agendador de Tarefas em Background (APScheduler) com disparos a cada 3 horas.
-Inclui logging estruturado com rotação de arquivos e suporte a execução autônoma.
+Inclui logging estruturado com rotação de arquivos e suporte a execução autônoma ininterrupta (48h+).
 Sprint 2 - Dupla A (Card 8.7 / US-7, US-15).
 """
 
@@ -10,6 +10,12 @@ import logging
 import argparse
 from logging.handlers import RotatingFileHandler
 from datetime import datetime
+from pathlib import Path
+
+# Garante que o diretório raiz esteja no sys.path mesmo ao rodar "python coleta/agendador.py"
+_RAIZ = Path(__file__).resolve().parents[1]
+if str(_RAIZ) not in sys.path:
+    sys.path.insert(0, str(_RAIZ))
 
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.schedulers.background import BackgroundScheduler
@@ -65,16 +71,19 @@ def configurar_logging(nivel: int = logging.INFO) -> logging.Logger:
 class AgendadorColeta:
     """
     Encapsula o APScheduler com tarefas a cada 3 horas e proteção contra concorrência.
+    Projetado para execução contínua e autônoma sem vazamentos de memória ou interrupções.
     """
 
     def __init__(
         self,
         intervalo_horas: int = INTERVALO_HORAS_PADRAO,
         intervalo_minutos: int = 0,
+        categoria_filtro: str = None,
         db_manager: DatabaseManager = None,
     ):
         self.intervalo_horas = intervalo_horas
         self.intervalo_minutos = intervalo_minutos
+        self.categoria_filtro = categoria_filtro
         self.db = db_manager or DatabaseManager()
         self.pipeline = PipelineColeta(db=self.db)
         self.scheduler = BlockingScheduler()
@@ -84,12 +93,13 @@ class AgendadorColeta:
         """Invólucro seguro para a execução da tarefa no agendador."""
         self.logger.info("Disparando tarefa agendada de coleta periódica...")
         try:
-            metricas = self.pipeline.executar_ciclo()
+            metricas = self.pipeline.executar_ciclo(categoria_filtro=self.categoria_filtro)
             self.logger.info(
-                "Ciclo concluído com sucesso. Novas matérias: %d | Ignoradas: %d | Erros: %d",
+                "Ciclo concluído. Novas matérias: %d | Ignoradas: %d | Erros: %d | Status: %s",
                 metricas["total_novas"],
                 metricas["total_ignoradas"],
                 metricas["total_erros"],
+                metricas["status"],
             )
         except Exception as exc:
             self.logger.exception("Exceção não tratada durante o ciclo de coleta: %s", exc)
@@ -112,7 +122,7 @@ class AgendadorColeta:
             func=self.executar_tarefa_agendada,
             trigger=trigger,
             id="job_coleta_agro",
-            name="Coleta de Notícias do Agronegócio",
+            name="Coleta Periódica de Notícias do Agronegócio",
             replace_existing=True,
             coalesce=True,
             max_instances=1,
@@ -130,7 +140,6 @@ class AgendadorColeta:
             signal.signal(signal.SIGINT, _handle_exit)
             signal.signal(signal.SIGTERM, _handle_exit)
         except (ValueError, AttributeError):
-            # Em alguns ambientes Windows com threads subordinadas pode não ser possível
             pass
 
         self.logger.info(
@@ -156,6 +165,13 @@ def main():
         "--run-once",
         action="store_true",
         help="Executa um único ciclo de coleta imediatamente e encerra.",
+    )
+    parser.add_argument(
+        "--categoria",
+        type=str,
+        default=None,
+        choices=["brasil", "pecuaria", "business", "international"],
+        help="Filtra a coleta por uma vertical específica (opcional).",
     )
     parser.add_argument(
         "--interval-hours",
@@ -189,8 +205,11 @@ def main():
         stats = db.obter_estatisticas()
         print("\n=== ESTATÍSTICAS DO BANCO DE DADOS TAN ===")
         print(f"Total de Artigos Armazenados: {stats['total_artigos']}")
-        print("Artigos por Portal:")
-        for portal, total in stats["artigos_por_portal"].items():
+        print("\nArtigos por Vertical / Categoria:")
+        for cat, total in stats.get("artigos_por_categoria", {}).items():
+            print(f"  - {cat.upper()}: {total}")
+        print("\nArtigos por Portal (Top 10):")
+        for portal, total in list(stats["artigos_por_portal"].items())[:10]:
             print(f"  - {portal}: {total}")
         print("\nÚltima Execução:")
         if stats["ultima_execucao"]:
@@ -198,7 +217,7 @@ def main():
             print(f"  - Início: {u['inicio_em']}")
             print(f"  - Término: {u['fim_em']} ({u['duracao_segundos']}s)")
             print(f"  - Status: {u['status']}")
-            print(f"  - Novas: {u['total_novas']} | Ignoradas: {u['total_ignoradas']} | Erros: {u['total_erros']}")
+            print(f"  - Encontradas: {u['total_encontradas']} | Novas: {u['total_novas']} | Ignoradas: {u['total_ignoradas']} | Erros: {u['total_erros']}")
         else:
             print("  Nenhuma execução registrada até o momento.")
         return
@@ -206,7 +225,7 @@ def main():
     if args.run_once:
         logger.info("Modo --run-once acionado. Executando um único ciclo de coleta...")
         pipeline = PipelineColeta(db=db)
-        metricas = pipeline.executar_ciclo()
+        metricas = pipeline.executar_ciclo(categoria_filtro=args.categoria)
         print("\n=== RESUMO DO CICLO CONCLUÍDO ===")
         print(f"Início: {metricas['inicio_em']}")
         print(f"Fim:    {metricas['fim_em']} (Duração: {metricas['duracao_segundos']}s)")
@@ -220,6 +239,7 @@ def main():
     agendador = AgendadorColeta(
         intervalo_horas=args.interval_hours,
         intervalo_minutos=args.interval_minutes,
+        categoria_filtro=args.categoria,
         db_manager=db,
     )
     agendador.iniciar(executar_na_inicializacao=not args.no_run_on_start)

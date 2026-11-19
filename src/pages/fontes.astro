@@ -3,78 +3,152 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import Breadcrumb from '../components/Breadcrumb.astro';
 
 const seo = {
-  title: 'Fontes Auditadas — TAN',
+  title: 'Fontes Auditadas e Monitoradas — TAN (The Agro News)',
   description:
-    'Lista de órgãos governamentais, agências de notícias e institutos de meteorologia auditados pelo portal TAN.',
+    'Catálogo expandido de ~50 fontes de informação monitoradas pelo portal TAN nas verticais Brasil, Pecuária, Business e Internacional.',
   canonicalPath: '/fontes/',
 };
 
-const sources = [
+const verticalSections = [
   {
-    name: 'Agência AgroDados',
-    type: 'Agência de Notícias Privada',
-    focus: 'Cotações e Commodities',
+    vertical: 'The Agro News Brasil',
+    badge: 'Nacional & Políticas',
+    description: 'Acompanhamento do agronegócio nacional, safras, colheitas e políticas públicas agro.',
+    sources: [
+      { name: 'Canal Rural', type: 'Emissora e Portal Multimídia', focus: 'Agronegócio Brasileiro e Previsão' },
+      { name: 'Globo Rural', type: 'Veículo de Grande Circulação', focus: 'Reportagens de Campo e Economia' },
+      { name: 'Canal Rural Agricultura', type: 'Editoria Especializada', focus: 'Grãos, Soja, Milho e Culturas' },
+      { name: 'Sou Agro', type: 'Portal Regional Especializado', focus: 'Paraná, Sul e Centro-Oeste' },
+      { name: 'Agrishow Digital', type: 'Informativo da Maior Feira Agro', focus: 'Máquinas, Feiras e Equipamentos' },
+      { name: 'Revista Cafeicultura', type: 'Mídia Segmentada', focus: 'Mercado do Café e Tecnologia Leve' },
+      { name: 'Folha do Mate Agro', type: 'Mídia Regional', focus: 'Sul e Culturas Regionais' },
+      { name: 'Campograndenews Agro', type: 'Portal de Notícias Regional', focus: 'Mato Grosso do Sul e Pantanal' },
+      { name: 'Agrolink Notícias', type: 'Portal Especializado', focus: 'Cotações, Fitossanidade e Grãos' },
+      { name: 'Notícias Agrícolas', type: 'Agência de Notícias Privada', focus: 'Mercado Físico e Tempo Real' },
+      { name: 'Revista Cultivar', type: 'Publicação Científica e Técnica', focus: 'Pesquisa Aplicada e Defensivos' },
+      { name: 'CNA Brasil', type: 'Confederação Nacional', focus: 'Políticas Públicas e Representação' },
+      { name: 'Embrapa Notícias', type: 'Empresa Pública de Pesquisa', focus: 'Biotecnologia, Solos e Genética' },
+      { name: 'Rural Centro', type: 'Portal do Centro-Oeste', focus: 'Mato Grosso e Fronteira Agrícola' },
+      { name: 'Governo Federal Agricultura (MAPA)', type: 'Órgão Ministerial Oficial', focus: 'Regulamentações e Plano Safra' },
+    ],
   },
   {
-    name: 'ClimaAgro Brasil',
-    type: 'Instituto de Meteorologia Agrícola',
-    focus: 'Previsões e Secas',
+    vertical: 'The Agro News Pecuária',
+    badge: 'Proteína Animal',
+    description: 'Bovinocultura de corte e leite, suinocultura, avicultura, frigoríficos e sanidade animal.',
+    sources: [
+      { name: 'BeefPoint', type: 'Portal Especializado em Bovinos', focus: 'Confinamento e Genética Bovina' },
+      { name: 'Compre Rural', type: 'Portal Setorial Multimídia', focus: 'Leilões, Fazendas e Raças' },
+      { name: 'Abiec', type: 'Associação Brasileira Exportadores Carne', focus: 'Exportações de Carne Bovina' },
+      { name: 'Abpa', type: 'Assoc. Bras. Proteína Animal', focus: 'Mercado de Frango, Ovos e Suínos' },
+      { name: 'FeedFood', type: 'Revista e Portal de Nutrição', focus: 'Ração e Saúde Animal' },
+      { name: 'Balde Branco', type: 'Publicação Tradicional', focus: 'Pecuária Leiteira e Manejo' },
+      { name: 'Scot Consultoria', type: 'Consultoria Especializada', focus: 'Arroba do Boi Gordo e Reposição' },
+      { name: 'Canal do Boi (SBA)', type: 'Emissora de Agronegócio', focus: 'Transmissões e Cotações Pecuárias' },
+      { name: 'Beef Magazine', type: 'Publicação Internacional', focus: 'Mercado Bovino nos EUA e Manejo' },
+      { name: 'National Hog Farmer', type: 'Veículo Internacional', focus: 'Mercado Global de Suínos' },
+      { name: 'The Cattle Site', type: 'Informativo Global', focus: 'Sanidade Animal e Rebanhos' },
+      { name: 'The Pig Site', type: 'Informativo Global', focus: 'Genética e Produção de Suínos' },
+    ],
   },
   {
-    name: 'Portal TechCampo',
-    type: 'Veículo de Inovação',
-    focus: 'AgTechs e Inteligência Artificial',
+    vertical: 'The Agro News Business',
+    badge: 'Mercado & AgTech',
+    description: 'Finanças do agronegócio, crédito rural, bolsa de Chicago (CBOT), B3, AgTechs e venture capital.',
+    sources: [
+      { name: 'TheAgriBiz', type: 'Portal de Finanças do Agro', focus: 'Mercado Financeiro, M&A e Fiagro' },
+      { name: 'AgFeed', type: 'Jornalismo de Negócios Agro', focus: 'Lideranças, Corporativo e Startups' },
+      { name: 'Dinheiro Rural', type: 'Revista de Economia Agro', focus: 'Grandes Produtores e Investimentos' },
+      { name: 'Agroicone', type: 'Think Tank do Agronegócio', focus: 'Sustentabilidade e Comércio Exterior' },
+      { name: 'Agência Safras & Mercado', type: 'Agência de Cotações', focus: 'Análise Técnica e Projeções' },
+      { name: 'Anec', type: 'Associação de Exportadores de Cereais', focus: 'Embarques Portuários de Soja e Milho' },
+      { name: 'AgFunderNews', type: 'Portal Global de Venture Capital', focus: 'AgTechs, FoodTechs e Investimentos' },
+      { name: 'Feedstuffs', type: 'Publicação de Agronegócios EUA', focus: 'Indústria de Alimentos e Grãos' },
+      { name: 'Agri-Pulse', type: 'Mídia de Washington D.C.', focus: 'Política Econômica e Leis Agrícolas' },
+      { name: 'Global AgInvesting', type: 'Plataforma Internacional', focus: 'Fundos de Terras e Ativos Reais' },
+      { name: 'Future Farming', type: 'Mídia de Tecnologia Agrícola', focus: 'Robótica, Drones e Automação' },
+      { name: 'Forbes Agro', type: 'Canal Setorial de Prestígio', focus: 'Bilionários do Agro e Empresas' },
+      { name: 'Broadcast Agro (Agência Estado)', type: 'Terminal em Tempo Real', focus: 'Notícias Macroeconômicas' },
+    ],
   },
   {
-    name: 'Boletim Pecuário On-line',
-    type: 'Informativo Setorial',
-    focus: 'Boi Gordo e Mercado da Carne',
+    vertical: 'The Agro News International',
+    badge: 'Global & Commodities',
+    description: 'Noticiário do agronegócio global: Estados Unidos, União Europeia, China, Austrália e América Latina.',
+    sources: [
+      { name: 'Farm Progress', type: 'Rede Agrícola Americana', focus: 'Tendências e Lavouras Norte-Americanas' },
+      { name: 'Western Farm Press', type: 'Mídia Regional dos EUA', focus: 'Irrigação e Hortifrúti' },
+      { name: 'Agriland UK', type: 'Maior Portal Agro do Reino Unido', focus: 'Políticas Agrícolas Britânicas' },
+      { name: 'Agriland IE', type: 'Portal Agro da Irlanda', focus: 'Pecuária de Pasto e Leite Europeu' },
+      { name: 'Grain Central AU', type: 'Portal Australiano de Grãos', focus: 'Trigo, Cevada e Clima no Pacífico' },
+      { name: 'Beef Central AU', type: 'Portal Australiano de Bovinos', focus: 'Mercado de Carne na Ásia-Pacífico' },
+      { name: 'Sheep Central AU', type: 'Portal de Ovinocultura', focus: 'Mercado Internacional de Lã e Ovinos' },
+      { name: 'Farmers Weekly NZ', type: 'Publicação da Nova Zelândia', focus: 'Mercado Global de Lácteos (GDT)' },
+      { name: 'Farming Independent', type: 'Mídia Agro Irlandesa', focus: 'Comércio Agrícola na União Europeia' },
+      { name: 'MercoPress Agro', type: 'Agência de Notícias do Mercosul', focus: 'Argentina, Uruguai e Comércio Regional' },
+      { name: 'World Grain', type: 'Mídia Global da Indústria de Moagem', focus: 'Silos, Portos e Logística de Grãos' },
+      { name: 'Agrarheute', type: 'Principal Portal Agro da Alemanha', focus: 'Maquinário e Políticas Europeias' },
+    ],
   },
-  {
-    name: 'USDA (Dept. de Agricultura dos EUA)',
-    type: 'Órgão Governamental Internacional',
-    focus: 'Relatórios de Oferta e Demanda',
-  },
-  {
-    name: 'INMET / CPTEC',
-    type: 'Instituto Público de Meteorologia',
-    focus: 'Radar Climático e Alertas',
-  },
-  { name: 'Embrapa', type: 'Empresa Pública de Pesquisa', focus: 'Tecnologia Agrícola e Solos' },
 ];
 ---
 
 <BaseLayout seo={seo} activePath="/fontes/">
-  <div class="container container-narrow section-sm">
+  <div class="container section-sm">
     <Breadcrumb items={[{ label: 'Fontes' }]} />
 
-    <header style="margin-bottom: 2rem;">
+    <header style="margin-bottom: 2.5rem;">
       <h1 style="font-size: clamp(2rem, 3.5vw, 2.75rem); margin-bottom: 0.75rem;">
-        Fontes Auditadas pelo TAN
+        Catálogo de Fontes Auditadas e Monitoradas
       </h1>
-      <p class="lead">
-        Conheça a rede de fontes públicas, governamentais e especializadas utilizadas em nossos
-        agrupamentos editoriais.
+      <p class="lead" style="max-width: 800px;">
+        O pipeline autônomo do <strong>The Agro News (TAN)</strong> realiza a ingestão e auditoria periódica
+        de mais de <strong>50 portais e agências nacionais e globais</strong>, organizados estrategicamente em quatro
+        grandes verticais de informação com atualização a cada 3 horas.
       </p>
     </header>
 
-    <div style="display: flex; flex-direction: column; gap: 1rem; margin-bottom: 2rem;">
+    <div style="display: flex; flex-direction: column; gap: 3rem; margin-bottom: 3rem;">
       {
-        sources.map((src) => (
-          <div style="background: var(--color-surface); border: 1px solid var(--color-border-light); border-radius: var(--radius-md); padding: 1.25rem; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem;">
-            <div>
-              <h3 style="font-size: 1.1rem; color: var(--color-brand-primary);">{src.name}</h3>
-              <span style="font-size: 0.8rem; color: var(--color-text-muted);">{src.type}</span>
-            </div>
-            <div>
-              <span
-                class="badge"
-                style="background: var(--color-bg-alt); color: var(--color-brand-secondary);"
-              >
-                Foco: {src.focus}
+        verticalSections.map((sec) => (
+          <section>
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; border-bottom: 2px solid var(--color-border-light); padding-bottom: 0.5rem; flex-wrap: wrap; gap: 0.5rem;">
+              <div>
+                <h2 style="font-size: 1.5rem; color: var(--color-brand-primary); margin: 0;">
+                  {sec.vertical}
+                </h2>
+                <p style="font-size: 0.9rem; color: var(--color-text-muted); margin: 0.25rem 0 0 0;">
+                  {sec.description}
+                </p>
+              </div>
+              <span class="badge" style="background: var(--color-brand-primary); color: #fff; padding: 0.35rem 0.75rem; border-radius: var(--radius-sm); font-size: 0.8rem;">
+                {sec.badge} ({sec.sources.length} fontes)
               </span>
             </div>
-          </div>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 1rem;">
+              {sec.sources.map((src) => (
+                <div style="background: var(--color-surface); border: 1px solid var(--color-border-light); border-radius: var(--radius-md); padding: 1rem; display: flex; flex-direction: column; justify-content: space-between; gap: 0.5rem;">
+                  <div>
+                    <h3 style="font-size: 1.05rem; color: var(--color-brand-primary); margin: 0 0 0.25rem 0;">
+                      {src.name}
+                    </h3>
+                    <span style="font-size: 0.8rem; color: var(--color-text-muted);">
+                      {src.type}
+                    </span>
+                  </div>
+                  <div>
+                    <span
+                      class="badge"
+                      style="background: var(--color-bg-alt); color: var(--color-brand-secondary); font-size: 0.75rem;"
+                    >
+                      Foco: {src.focus}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
         ))
       }
     </div>
