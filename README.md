@@ -234,3 +234,100 @@ OK
 
 - ✅ Pipeline de coleta executa de maneira autônoma (configurado para 48h+ sem intervenção).
 - ✅ Volume de notícias armazenadas cresce de forma condizente sem duplicação de URLs.
+
+---
+
+## 🤖 Pipeline de Análise ML — Sprint 3 / Bloco IA
+
+> **Agrupamento de Fatos, Análise de Sentimento e Score de Clusters**
+
+Módulo Python em `analise/` que implementa os três blocos de inteligência artificial sobre o banco de artigos coletados.
+
+### Funcionalidades
+
+| Funcionalidade | Detalhe |
+|---|---|
+| **DBSCAN Semântico** | Agrupamento com `eps=0.20`, `min_samples=1`, distância de cosseno precomputada |
+| **Embeddings Multilíngues** | `SentenceTransformer('paraphrase-multilingual-MiniLM-L12-v2')`, singleton, L2-normalizado |
+| **Cluster ID legível** | Formato `cluster-{YYYY-MM-DD}-{idx:04d}` gravado na coluna `cluster_id` do banco |
+| **Sentimento Agro (Few-Shot)** | Prompt few-shot Gemini com taxonomia de negócio (alta de insumos = NEGATIVO, chuva na seca = POSITIVO) |
+| **Saída padronizada** | `{classificacao, intensidade (0–100%), justificativa (1 frase)}` |
+| **Score de Cluster** | `Score = (D × 3.0) + (Volume × 1.0)` onde D = portais únicos |
+| **Notícia Central** | Artigo com menor distância ao centroide do cluster (texto-base para a IA) |
+| **Ranking 24h** | Lista ordenada decrescentemente por score, processada em < 5 segundos |
+
+### Taxonomia de Sentimento do Agronegócio
+
+| Evento | Viés |
+|---|---|
+| Alta de insumos (fertilizantes, defensivos, combustível) | 🔴 NEGATIVO |
+| Embargo comercial, sanção de exportação | 🔴 NEGATIVO |
+| Seca, estiagem, geada em período crítico | 🔴 NEGATIVO |
+| Chuva em período de seca / regularização hídrica | 🟢 POSITIVO |
+| Alta de commodities (soja, milho, boi gordo, café) | 🟢 POSITIVO |
+| Abertura de mercado externo, novo comprador | 🟢 POSITIVO |
+| Notícia técnica / regulatória sem impacto direto | 🟡 NEUTRO |
+
+### Fórmula de Score e Garantia de Diversidade
+
+```
+Score = (D × 3.0) + (Volume_Total × 1.0)
+```
+
+- **4 portais distintos, 4 artigos** → Score = **16.0**
+- **1 portal, 5 artigos** → Score = **8.0** ✓ Diversidade sempre supera volume concentrado
+
+### Comandos
+
+```bash
+# Instalar dependências do módulo de análise
+python -m pip install sentence-transformers google-generativeai python-dotenv scikit-learn numpy
+
+# Executar pipeline completo (embedding + DBSCAN + sentimento Gemini)
+python -m analise.pipeline_ml --run
+
+# Executar sem chamar a API Gemini (apenas clustering)
+python -m analise.pipeline_ml --run-sem-sentimento
+
+# Exibir ranking dos clusters das últimas 24 horas
+python -m analise.pipeline_ml --rank-24h
+
+# Exibir estatísticas do banco
+python -m analise.pipeline_ml --status
+
+# Rodar testes automatizados (todos os critérios de aceite)
+python -m pytest analise/test_analise.py -v
+```
+
+### Estrutura do Módulo
+
+```text
+analise/
+├── __init__.py          # Pacote Python
+├── embeddings.py        # Singleton SentenceTransformer + geração em lote
+├── clusterizador.py     # DBSCAN cosseno, eps configurável, notícia central
+├── sentimento.py        # Few-Shot LLM Gemini, taxonomia agro, parser robusto
+├── scorer.py            # Score = D×3.0 + V×1.0, ranking 24h, impressão formatada
+├── pipeline_ml.py       # Orquestrador + CLI (--run, --rank-24h, --status)
+└── test_analise.py      # Suite de testes: DBSCAN + Score + 30 notícias históricas
+```
+
+### Critérios de Aceite Atendidos
+
+#### Clustering
+- ✅ 3 portais distintos cobrindo o mesmo embargo recebem o mesmo `cluster_id`
+- ✅ < 5% de agrupamentos incorretos (eps=0.20 calibrado com notícias agro reais)
+- ✅ `min_samples=1` → furos de portal único formam clusters válidos
+
+#### Sentimento
+- ✅ Classificação obrigatória: POSITIVO / NEGATIVO / NEUTRO
+- ✅ Percentual de intensidade (0–100%)
+- ✅ Justificativa em 1 frase sobre o impacto mercadológico
+- ✅ Taxa de acerto ≥ 85% em 30 notícias históricas com viés conhecido
+- ✅ Parser JSON robusto (lida com markdown, JSON embutido em texto, fallback por regex)
+
+#### Score e Ranking
+- ✅ 4 portais distintos → score 16.0 > 5 artigos de 1 portal → score 8.0
+- ✅ Ranking gerado em < 5 segundos
+- ✅ Notícia central = artigo mais próximo do centroide
+

@@ -2,6 +2,7 @@
 Camada de persistência e banco de dados para o pipeline de coleta.
 Suporta SQLite nativo (padrão) e PostgreSQL com restrição de unicidade na URL.
 Sprint 2 - Dupla A (Cards 8.1 e 8.7 / US-1, US-2, US-7).
+Sprint 3 - Suporte a colunas ML: cluster_id, sentimento, intensidade, justificativa, embedding_json.
 Suporte a segmentação por verticais de notícias (categoria/idioma).
 """
 
@@ -70,7 +71,29 @@ class DatabaseManager:
             if "idioma" not in colunas:
                 cursor.execute("ALTER TABLE artigos ADD COLUMN idioma TEXT DEFAULT 'pt';")
 
-            # Índice dedicado para busca instantânea de URL
+            # Sprint 3 — Migração suave: colunas de análise ML
+            if "cluster_id" not in colunas:
+                cursor.execute("ALTER TABLE artigos ADD COLUMN cluster_id TEXT;")
+            if "sentimento" not in colunas:
+                cursor.execute("ALTER TABLE artigos ADD COLUMN sentimento TEXT;")
+            if "intensidade_sentimento" not in colunas:
+                cursor.execute("ALTER TABLE artigos ADD COLUMN intensidade_sentimento INTEGER;")
+            if "justificativa_sentimento" not in colunas:
+                cursor.execute("ALTER TABLE artigos ADD COLUMN justificativa_sentimento TEXT;")
+            if "embedding_json" not in colunas:
+                cursor.execute("ALTER TABLE artigos ADD COLUMN embedding_json TEXT;")
+
+            # Índices ML para queries frequentes
+            cursor.execute("""
+                CREATE INDEX IF NOT EXISTS idx_artigos_cluster_id ON artigos(cluster_id);
+            """)
+            cursor.execute("""
+                CREATE INDEX IF NOT EXISTS idx_artigos_processado ON artigos(processado_status);
+            """)
+            cursor.execute("""
+                CREATE INDEX IF NOT EXISTS idx_artigos_publicado ON artigos(publicado_em);
+            """)
+
             cursor.execute("""
                 CREATE INDEX IF NOT EXISTS idx_artigos_url ON artigos(url);
             """)
@@ -269,3 +292,121 @@ class DatabaseManager:
                 "artigos_por_categoria": por_categoria,
                 "ultima_execucao": ultima_exec,
             }
+
+    # =========================================================================
+    # Sprint 3 — Métodos de suporte ao pipeline ML (clustering + sentimento)
+    # =========================================================================
+
+    def atualizar_cluster_id(self, artigo_id: int, cluster_id: str) -> None:
+        """Persiste o cluster_id calculado pelo DBSCAN em um artigo específico."""
+        with self.get_connection() as conn:
+            conn.execute(
+                "UPDATE artigos SET cluster_id = ? WHERE id = ?;",
+                (cluster_id, artigo_id),
+            )
+            conn.commit()
+
+    def atualizar_sentimento(
+        self,
+        artigo_id: int,
+        sentimento: str,
+        intensidade: int,
+        justificativa: str,
+    ) -> None:
+        """Persiste a classificação de sentimento e marca o artigo como processado."""
+        with self.get_connection() as conn:
+            conn.execute(
+                """
+                UPDATE artigos
+                SET sentimento = ?,
+                    intensidade_sentimento = ?,
+                    justificativa_sentimento = ?,
+                    processado_status = 'processado'
+                WHERE id = ?;
+                """,
+                (sentimento, intensidade, justificativa, artigo_id),
+            )
+            conn.commit()
+
+    def salvar_embedding(self, artigo_id: int, embedding_json: str) -> None:
+        """Persiste o vetor de embedding serializado como JSON (lista de floats)."""
+        with self.get_connection() as conn:
+            conn.execute(
+                "UPDATE artigos SET embedding_json = ? WHERE id = ?;",
+                (embedding_json, artigo_id),
+            )
+            conn.commit()
+
+    def atualizar_cluster_e_embedding_lote(
+        self,
+        registros: List[Dict[str, Any]],
+    ) -> None:
+        """
+        Atualiza cluster_id e embedding_json para múltiplos artigos em uma
+        única transação — reduz round-trips ao banco durante o processamento em lote.
+
+        Cada item de ``registros`` deve ter as chaves:
+          ``id`` (int), ``cluster_id`` (str), ``embedding_json`` (str)
+        """
+        with self.get_connection() as conn:
+            conn.executemany(
+                "UPDATE artigos SET cluster_id = ?, embedding_json = ? WHERE id = ?;",
+                [(r["cluster_id"], r["embedding_json"], r["id"]) for r in registros],
+            )
+            conn.commit()
+
+    def obter_artigos_pendentes_ml(self) -> List[Dict[str, Any]]:
+        """
+        Retorna todos os artigos que ainda não foram processados pelo pipeline ML
+        (cluster_id IS NULL), incluindo apenas os campos necessários para embedding.
+        """
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT id, portal_nome, titulo, lead, corpo_texto, publicado_em,
+                       categoria, cluster_id
+                FROM artigos
+                WHERE cluster_id IS NULL
+                ORDER BY criado_em ASC;
+                """
+            )
+            return [dict(row) for row in cursor.fetchall()]
+
+    def obter_artigos_ultimas_24h(self) -> List[Dict[str, Any]]:
+        """
+        Retorna artigos publicados nas últimas 24 horas com seus dados de clustering
+        e sentimento — base para o ranking de clusters.
+        """
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT id, portal_nome, titulo, lead, publicado_em, categoria,
+                       cluster_id, sentimento, intensidade_sentimento,
+                       justificativa_sentimento, embedding_json
+                FROM artigos
+                WHERE publicado_em >= datetime('now', '-24 hours')
+                   OR criado_em >= datetime('now', '-24 hours')
+                ORDER BY publicado_em DESC;
+                """
+            )
+            return [dict(row) for row in cursor.fetchall()]
+
+    def obter_artigos_por_cluster(self, cluster_id: str) -> List[Dict[str, Any]]:
+        """Retorna todos os artigos pertencentes a um cluster específico."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT id, portal_nome, titulo, lead, publicado_em, cluster_id,
+                       sentimento, intensidade_sentimento, justificativa_sentimento,
+                       embedding_json
+                FROM artigos
+                WHERE cluster_id = ?
+                ORDER BY publicado_em DESC;
+                """,
+                (cluster_id,),
+            )
+            return [dict(row) for row in cursor.fetchall()]
+
