@@ -25,21 +25,51 @@
       "url": "#"
     }
   ],
-  "tags": ["sustentabilidade", "cacau", "rastreabilidade", "blockchain", "bahia", "eudr"],
+  "tags": [
+    "sustentabilidade",
+    "cacau",
+    "rastreabilidade",
+    "blockchain",
+    "bahia",
+    "eudr"
+  ],
   "entities": {
-    "pessoas": ["Guilherme Alcantara"],
-    "empresas": ["Barry Callebaut", "Dengo Chocolates"],
-    "organizacoes": ["CEPLAC", "União Europeia"],
-    "locais": ["Ilhéus", "Bahia", "Europa"],
-    "produtos": ["Cacau Cabruca", "Amêndoa Fina de Cacau"],
-    "commodities": ["Cacau"]
+    "pessoas": [
+      "Guilherme Alcantara"
+    ],
+    "empresas": [
+      "Barry Callebaut",
+      "Dengo Chocolates"
+    ],
+    "organizacoes": [
+      "CEPLAC",
+      "União Europeia"
+    ],
+    "locais": [
+      "Ilhéus",
+      "Bahia",
+      "Europa"
+    ],
+    "produtos": [
+      "Cacau Cabruca",
+      "Amêndoa Fina de Cacau"
+    ],
+    "commodities": [
+      "Cacau"
+    ]
   },
-  "regions": ["Nordeste"],
+  "regions": [
+    "Nordeste"
+  ],
   "nlp": {
     "importance_score": 0.83,
     "sentiment": "positive",
     "cluster_id": "cluster-sustentabilidade-cacau-2026",
-    "topics": ["Rastreabilidade", "Cacau Cabruca", "Regulamentação Europeia"],
+    "topics": [
+      "Rastreabilidade",
+      "Cacau Cabruca",
+      "Regulamentação Europeia"
+    ],
     "key_points": [
       "Plataforma em blockchain monitora a jornada do cacau baiano da árvore ao chocolate.",
       "Atendimento antecipado aos requisitos da legislação antidesmatamento europeia.",
@@ -48,5 +78,11 @@
     ],
     "tan_summary": "Cadeia do cacau na Bahia implementa sistema inovador de rastreabilidade digital por blockchain. A transparência socioambiental assegura conformidade com o mercado europeu e agrega valor aos produtores locais."
   },
-  "related_news": ["news-006", "news-010", "news-017"]
+  "related_news": [
+    "news-006",
+    "news-010",
+    "news-017"
+  ],
+  "heroImage": "https://images.unsplash.com/photo-1586771107445-d3ca888129ff?auto=format&fit=crop&w=1200&q=85",
+  "heroAlt": "Indústria do cacau na Bahia adota protocolo digital inédito de rastreabilidade ponta a ponta"
 }

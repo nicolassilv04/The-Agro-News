@@ -29,21 +29,57 @@
       "url": "#"
     }
   ],
-  "tags": ["internacional", "china", "acordo-comercial", "exportacao", "farelo-soja", "gacc"],
+  "tags": [
+    "internacional",
+    "china",
+    "acordo-comercial",
+    "exportacao",
+    "farelo-soja",
+    "gacc"
+  ],
   "entities": {
-    "pessoas": ["Wang Wentao", "Roberto Perosa"],
-    "empresas": ["COFCO", "FS Agrisolucões", "Caramuru Alimentos"],
-    "organizacoes": ["GACC China", "MAPA", "Abiove"],
-    "locais": ["Pequim", "Brasília", "China", "Brasil"],
-    "produtos": ["Farelo de Soja", "DDGS de Milho"],
-    "commodities": ["Milho", "Soja Processada"]
+    "pessoas": [
+      "Wang Wentao",
+      "Roberto Perosa"
+    ],
+    "empresas": [
+      "COFCO",
+      "FS Agrisolucões",
+      "Caramuru Alimentos"
+    ],
+    "organizacoes": [
+      "GACC China",
+      "MAPA",
+      "Abiove"
+    ],
+    "locais": [
+      "Pequim",
+      "Brasília",
+      "China",
+      "Brasil"
+    ],
+    "produtos": [
+      "Farelo de Soja",
+      "DDGS de Milho"
+    ],
+    "commodities": [
+      "Milho",
+      "Soja Processada"
+    ]
   },
-  "regions": ["Internacional", "Nacional"],
+  "regions": [
+    "Internacional",
+    "Nacional"
+  ],
   "nlp": {
     "importance_score": 0.92,
     "sentiment": "positive",
     "cluster_id": "cluster-internacional-china-2026",
-    "topics": ["Comércio Internacional", "Acordos Bilaterais", "Mercado Chinês"],
+    "topics": [
+      "Comércio Internacional",
+      "Acordos Bilaterais",
+      "Mercado Chinês"
+    ],
     "key_points": [
       "China habilita 15 novas plantas industriais brasileiras de farelo e derivados.",
       "Acordo gera expectativa de incremento de US$ 1,2 bi na pauta exportadora.",
@@ -52,5 +88,11 @@
     ],
     "tan_summary": "Conclusão bem-sucedida de negociações fitossanitárias em Pequim resulta na habilitação de 15 indústrias brasileiras para o envio de derivados de soja e milho à China. O acerto fortalece a agregação de valor na pauta exportadora nacional."
   },
-  "related_news": ["news-001", "news-004", "news-013"]
+  "related_news": [
+    "news-001",
+    "news-004",
+    "news-013"
+  ],
+  "heroImage": "https://images.unsplash.com/photo-1516467508483-a7212febe31a?auto=format&fit=crop&w=1200&q=85",
+  "heroAlt": "China intensifica acordos fitossanitários com o Brasil para ampliação na importação de farelo e milho"
 }

@@ -29,21 +29,54 @@
       "url": "#"
     }
   ],
-  "tags": ["agricultura", "algodao", "fibra", "abrapa", "bahia", "mato-grosso"],
+  "tags": [
+    "agricultura",
+    "algodao",
+    "fibra",
+    "abrapa",
+    "bahia",
+    "mato-grosso"
+  ],
   "entities": {
-    "pessoas": ["Alexandre Scheffer"],
-    "empresas": ["SLC Agrícola", "Grupo Scheffer", "Bom Futuro"],
-    "organizacoes": ["ABRAPA", "Abapa"],
-    "locais": ["Luís Eduardo Magalhães", "Sapezal", "Bahia", "Mato Grosso"],
-    "produtos": ["Algodão em Pluma", " Caroço de Algodão"],
-    "commodities": ["Algodão"]
+    "pessoas": [
+      "Alexandre Scheffer"
+    ],
+    "empresas": [
+      "SLC Agrícola",
+      "Grupo Scheffer",
+      "Bom Futuro"
+    ],
+    "organizacoes": [
+      "ABRAPA",
+      "Abapa"
+    ],
+    "locais": [
+      "Luís Eduardo Magalhães",
+      "Sapezal",
+      "Bahia",
+      "Mato Grosso"
+    ],
+    "produtos": [
+      "Algodão em Pluma",
+      " Caroço de Algodão"
+    ],
+    "commodities": [
+      "Algodão"
+    ]
   },
-  "regions": ["Centro-Oeste", "Nordeste"],
+  "regions": [
+    "Centro-Oeste",
+    "Nordeste"
+  ],
   "nlp": {
     "importance_score": 0.88,
     "sentiment": "positive",
     "cluster_id": "cluster-agricultura-algodao-2026",
-    "topics": ["Produção de Algodão", "Produtividade Agrícola", "Exportação de Fibra"],
+    "topics": [
+      "Produção de Algodão",
+      "Produtividade Agrícola",
+      "Exportação de Fibra"
+    ],
     "key_points": [
       "Colheita de algodão é concluída com produtividade superior a 300 arrobas/ha.",
       "Análises HVI comprovam padrões internacionais de resistência e comprimento da fibra.",
@@ -52,5 +85,11 @@
     ],
     "tan_summary": "Encerramento da colheita de algodão no Cerrado brasileiro registra números históricos de produção e qualidade de pluma. Resultados operacionais elevam o Brasil à liderança global nas vendas da fibra."
   },
-  "related_news": ["news-001", "news-008", "news-023"]
+  "related_news": [
+    "news-001",
+    "news-008",
+    "news-023"
+  ],
+  "heroImage": "https://images.unsplash.com/photo-1516467508483-a7212febe31a?auto=format&fit=crop&w=1200&q=85",
+  "heroAlt": "Colheita do algodão no cerrado baiano e mato-grossense confirma marcas históricas de fibra"
 }

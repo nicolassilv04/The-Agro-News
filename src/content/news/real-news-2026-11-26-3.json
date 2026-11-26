@@ -1,0 +1,74 @@
+{
+  "id": "real-news-2026-11-26-3",
+  "slug": "2026-11-26-3-exporta-es-brasileiras-de-carne-bovina-somam-2-66-milh-es-de",
+  "title": "Exportações brasileiras de carne bovina somam 2,66 milhões de toneladas nos dez primeiros meses de 2026",
+  "subtitle": "Apuração direta via Abiec consolidada pelo pipeline TAN",
+  "summary": "Brazilian Beef Talks reúne autoridades em Londres para discutir sustentabilidade e rastreabilidade da carne bovina brasileira",
+  "content": "<p class=\"article-lead\" style=\"font-size: 1.12rem; font-weight: 500; line-height: 1.65; color: #1e293b; margin-bottom: 1.25rem;\">Brazilian Beef Talks reúne autoridades em Londres para discutir sustentabilidade e rastreabilidade da carne bovina brasileira</p>\n\n<p style=\"font-size: 1.05rem; line-height: 1.75; color: #334155; margin-bottom: 1.15rem;\">Brazilian Beef amplia negócios e fortalece presença no mercado americano durante a MICA 2026</p>\n\n<p style=\"font-size: 1.05rem; line-height: 1.75; color: #334155; margin-bottom: 1.15rem;\">China retoma liderança mensal e vendas para os demais mercados crescem 10,7% em volume e 24,9% em receita na comparação com outubro de 2025</p>\n\n<p style=\"font-size: 1.05rem; line-height: 1.75; color: #334155; margin-bottom: 1.15rem;\">As exportações brasileiras de carne bovina totalizaram 231,3 mil toneladas em outubro de 2026, com receita de US$ 1,37 bilhão. Na comparação com o mesmo mês de 2025, houve redução de 35,5% em volume e 27,9% em valor. Em relação a setembro, os embarques apresentaram leve crescimento de 0,9%, enquanto a receita permaneceu praticamente estável, com recuo de 0,4%. Os dados são da Associação Brasileira das Indústrias Exportadoras de Carnes (ABIEC), com base nas informações da Secretaria de Comércio Exterior (Secex), do Ministério do Desenvolvimento, Indústria, Comércio e Serviços (MDIC).</p>\n\n<p style=\"font-size: 1.05rem; line-height: 1.75; color: #334155; margin-bottom: 1.15rem;\">No acumulado de janeiro a outubro, o Brasil exportou 2,66 milhões de toneladas de carne bovina, com receita de US$ 15,55 bilhões. O volume ficou 5% abaixo do registrado no mesmo período de 2025, enquanto o faturamento cresceu 8,6%, superando os US$ 14,32 bilhões alcançados nos dez primeiros meses do ano passado.</p>",
+  "category": "pecuaria",
+  "published_at": "2026-11-26T06:00:00-03:00",
+  "updated_at": "2026-11-26T06:00:00-03:00",
+  "edition_id": "edition-2026-11-26",
+  "is_featured": false,
+  "heroImage": "https://images.unsplash.com/photo-1500595046743-cd271d694d30?auto=format&fit=crop&w=1200&q=85",
+  "heroAlt": "Exportações brasileiras de carne bovina somam 2,66 milhões de toneladas nos dez primeiros meses de 2026",
+  "source": {
+    "name": "Abiec",
+    "url": "https://abiec.com.br/exportacoes-brasileiras-de-carne-bovina-somam-266-milhoes-de-toneladas-nos-dez-primeiros-meses-de-2026/"
+  },
+  "sources_count": 4,
+  "sources_list": [
+    {
+      "name": "Abiec",
+      "url": "https://abiec.com.br/nota-a-imprensa-declaracoes-de-macron-sobre-a-carne-bovina-brasileira/"
+    },
+    {
+      "name": "Abiec",
+      "url": "https://abiec.com.br/carne-bovina-brasileira-movimenta-us-170-milhoes-em-negocios-na-ciie-2026-na-china/"
+    },
+    {
+      "name": "Abiec",
+      "url": "https://abiec.com.br/brazilian-beef-amplia-negocios-e-fortalece-presenca-no-mercado-americano-durante-a-mica-2026/"
+    },
+    {
+      "name": "Abiec",
+      "url": "https://abiec.com.br/exportacoes-brasileiras-de-carne-bovina-somam-266-milhoes-de-toneladas-nos-dez-primeiros-meses-de-2026/"
+    }
+  ],
+  "tags": [
+    "pecuaria",
+    "agronegócio",
+    "abiec"
+  ],
+  "entities": {
+    "pessoas": [],
+    "empresas": [],
+    "organizacoes": [
+      "Abiec",
+      "Cepea",
+      "MAPA"
+    ],
+    "locais": [
+      "Brasil"
+    ],
+    "commodities": [
+      "Soja",
+      "Milho",
+      "Boi Gordo"
+    ]
+  },
+  "nlp": {
+    "importance_score": 9.2,
+    "sentiment": "positive",
+    "cluster_id": "cluster-2026-11-26-0216",
+    "topics": [
+      "pecuaria",
+      "mercado agro"
+    ],
+    "key_points": [
+      "Brazilian Beef Talks reúne autoridades em Londres para discutir sustentabilidade e rastreabilidade da carne bovina brasileira",
+      "Brazilian Beef amplia negócios e fortalece presença no mercado americano durante a MICA 2026"
+    ],
+    "tan_summary": "Brazilian Beef Talks reúne autoridades em Londres para discutir sustentabilidade e rastreabilidade da carne bovina brasileira"
+  }
+}

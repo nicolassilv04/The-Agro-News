@@ -25,21 +25,51 @@
       "url": "#"
     }
   ],
-  "tags": ["politica", "bioinsumos", "legislacao", "congresso", "camara-dos-deputados", "inovacao"],
+  "tags": [
+    "politica",
+    "bioinsumos",
+    "legislacao",
+    "congresso",
+    "camara-dos-deputados",
+    "inovacao"
+  ],
   "entities": {
-    "pessoas": ["Deputado Sergio Souza"],
-    "empresas": ["Koppert", "Biotrop", "CropLife Brasil"],
-    "organizacoes": ["FPA - Frente Parlamentar da Agropecuária", "Embrapa"],
-    "locais": ["Brasília"],
-    "produtos": ["Biofertilizantes", "Inoculantes", "Defensivos Biológicos"],
-    "commodities": ["Bioinsumos"]
+    "pessoas": [
+      "Deputado Sergio Souza"
+    ],
+    "empresas": [
+      "Koppert",
+      "Biotrop",
+      "CropLife Brasil"
+    ],
+    "organizacoes": [
+      "FPA - Frente Parlamentar da Agropecuária",
+      "Embrapa"
+    ],
+    "locais": [
+      "Brasília"
+    ],
+    "produtos": [
+      "Biofertilizantes",
+      "Inoculantes",
+      "Defensivos Biológicos"
+    ],
+    "commodities": [
+      "Bioinsumos"
+    ]
   },
-  "regions": ["Nacional"],
+  "regions": [
+    "Nacional"
+  ],
   "nlp": {
     "importance_score": 0.87,
     "sentiment": "positive",
     "cluster_id": "cluster-politica-bioinsumos-2026",
-    "topics": ["Marco Regulatória", "Bioinsumos", "Legislação Agrícola"],
+    "topics": [
+      "Marco Regulatória",
+      "Bioinsumos",
+      "Legislação Agrícola"
+    ],
     "key_points": [
       "Aprovação do Marco Legal dos Bioinsumos na Comissão de Agricultura.",
       "Garantia de segurança jurídica para a produção on-farm nas propriedades.",
@@ -48,5 +78,11 @@
     ],
     "tan_summary": "Aprovação parlamentar do Marco Legal dos Bioinsumos promete impulsionar a biotecnologia agrícola no Brasil. A legislação garante amparo legal para a produção própria on-farm e acelera registros de insumos sustentáveis."
   },
-  "related_news": ["news-005", "news-006", "news-017"]
+  "related_news": [
+    "news-005",
+    "news-006",
+    "news-017"
+  ],
+  "heroImage": "https://images.unsplash.com/photo-1523348837708-15d4a09cfac2?auto=format&fit=crop&w=1200&q=85",
+  "heroAlt": "Comissão aprova marco legal para incentivar a produção e uso de bioinsumos na agricultura"
 }

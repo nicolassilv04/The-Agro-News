@@ -29,21 +29,52 @@
       "url": "#"
     }
   ],
-  "tags": ["mercado", "fiagro", "credito-rural", "investimentos", "cra", "b3"],
+  "tags": [
+    "mercado",
+    "fiagro",
+    "credito-rural",
+    "investimentos",
+    "cra",
+    "b3"
+  ],
   "entities": {
-    "pessoas": ["Octacilio da Silva"],
-    "empresas": ["B3", "Kinea Investimentos", "XP Asset"],
-    "organizacoes": ["CVM", "ANBIMA"],
-    "locais": ["São Paulo", "Brasil"],
-    "produtos": ["Fiagro-Imobiliário", "CRA Verde", "CPR Física"],
-    "commodities": ["Mercado Financeiro Agro"]
+    "pessoas": [
+      "Octacilio da Silva"
+    ],
+    "empresas": [
+      "B3",
+      "Kinea Investimentos",
+      "XP Asset"
+    ],
+    "organizacoes": [
+      "CVM",
+      "ANBIMA"
+    ],
+    "locais": [
+      "São Paulo",
+      "Brasil"
+    ],
+    "produtos": [
+      "Fiagro-Imobiliário",
+      "CRA Verde",
+      "CPR Física"
+    ],
+    "commodities": [
+      "Mercado Financeiro Agro"
+    ]
   },
-  "regions": ["Nacional"],
+  "regions": [
+    "Nacional"
+  ],
   "nlp": {
     "importance_score": 0.86,
     "sentiment": "positive",
     "cluster_id": "cluster-mercado-fiagro-2026",
-    "topics": ["Mercado de Capitais", "Fiagro", "Crédito Rural Privado"],
+    "topics": [
+      "Mercado de Capitais",
+      "Fiagro",
+      "Crédito Rural Privado"
+    ],
     "key_points": [
       "Patrimônio gerido pelos Fiagros supera a marca de R$ 40 bilhões no Brasil.",
       "Emissões de CRA e títulos verdes impulsionam a captação no mercado financeiro.",
@@ -52,5 +83,11 @@
     ],
     "tan_summary": "Mercado de Fiagros atinge feito histórico ao superar R$ 40 bilhões em recursos geridos. A expansão do crédito privado fortalece o financiamento independente do agronegócio nacional."
   },
-  "related_news": ["news-005", "news-006", "news-019"]
+  "related_news": [
+    "news-005",
+    "news-006",
+    "news-019"
+  ],
+  "heroImage": "https://images.unsplash.com/photo-1625246333195-78d9c38ad449?auto=format&fit=crop&w=1200&q=85",
+  "heroAlt": "Fundos de investimento (Fiagro) batem marca de R$ 40 bilhões em patrimônio gerido"
 }

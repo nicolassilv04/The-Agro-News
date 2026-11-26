@@ -1,0 +1,74 @@
+{
+  "id": "real-news-2026-11-26-2",
+  "slug": "2026-11-26-2-boi-gordo-escalas-confort-veis-limitam-altas-da-arroba-no-ce",
+  "title": "Boi gordo: escalas confortáveis limitam altas da arroba no Centro-Sul",
+  "subtitle": "Apuração direta via Canal Rural Agricultura consolidada pelo pipeline TAN",
+  "summary": "O mercado físico do boi gordo apresentou, nesta quarta-feira (25), movimentos distintos entre as regiões brasileiras. Enquanto algumas praças registram acomodações e recuos nas cotações, Rondônia se destaca pela menor disponibilidade de animais para abate, fator que tem sustentado reajustes positivos no estado.",
+  "content": "<p class=\"article-lead\" style=\"font-size: 1.12rem; font-weight: 500; line-height: 1.65; color: #1e293b; margin-bottom: 1.25rem;\">O mercado físico do boi gordo apresentou, nesta quarta-feira (25), movimentos distintos entre as regiões brasileiras. Enquanto algumas praças registram acomodações e recuos nas cotações, Rondônia se destaca pela menor disponibilidade de animais para abate, fator que tem sustentado reajustes positivos no estado.</p>\n\n<p style=\"font-size: 1.05rem; line-height: 1.75; color: #334155; margin-bottom: 1.15rem;\">Nas praças , as escalas de abate variam entre cinco e oito dias úteis. As grandes unidades frigoríficas do Centro-Sul apresentam maior conforto nas programações, reduzindo a necessidade de novas compras e limitando a força das altas da arroba. Já os frigoríficos de menor porte enfrentam mais dificuldades para compor suas escalas.</p>\n\n<p style=\"font-size: 1.05rem; line-height: 1.75; color: #334155; margin-bottom: 1.15rem;\">Em Rondônia, a oferta mais restrita de gado para abate e as programações encurtadas oferecem sustentação aos preços.</p>\n\n<p style=\"font-size: 1.05rem; line-height: 1.75; color: #334155; margin-bottom: 1.15rem;\">As exportações de carne bovina seguem em bom nível, enquanto o mercado aguarda uma possível melhora do consumo interno com a aproximação do fim do ano. A entrada do 13º salário, somada ao pagamento habitual dos salários na virada de novembro para dezembro, tende a favorecer a demanda e a reposição entre atacado e varejo.</p>\n\n<p style=\"font-size: 1.05rem; line-height: 1.75; color: #334155; margin-bottom: 1.15rem;\">Apesar disso, o mercado doméstico ainda enfrenta desafios. O conforto das escalas das grandes indústrias no Centro-Sul reduz a urgência das compras de animais e limita movimentos mais expressivos de alta da arroba, avalia o analista da Consultoria Safras & Mercado, Fernando Henrique Iglesias.</p>",
+  "category": "pecuaria",
+  "published_at": "2026-11-26T06:00:00-03:00",
+  "updated_at": "2026-11-26T06:00:00-03:00",
+  "edition_id": "edition-2026-11-26",
+  "is_featured": false,
+  "heroImage": "https://images.unsplash.com/photo-1570042225831-d98fa7577f1e?auto=format&fit=crop&w=1200&q=85",
+  "heroAlt": "Boi gordo: escalas confortáveis limitam altas da arroba no Centro-Sul",
+  "source": {
+    "name": "Canal Rural Agricultura",
+    "url": "https://www.canalrural.com.br/pecuaria/boi-gordo-escalas-confortaveis-limitam-altas-da-arroba-no-centro-sul/"
+  },
+  "sources_count": 4,
+  "sources_list": [
+    {
+      "name": "Canal Rural",
+      "url": "https://www.canalrural.com.br/pecuaria/boi-gordo-retencao-de-femeas-pode-mudar-cenario-de-oferta-e-precos-da-arroba/"
+    },
+    {
+      "name": "Canal Rural Agricultura",
+      "url": "https://www.canalrural.com.br/pecuaria/boi-gordo-escalas-confortaveis-limitam-altas-da-arroba-no-centro-sul/"
+    },
+    {
+      "name": "Agrolink",
+      "url": "https://www.agrolink.com.br/noticias/boi--diferenca-de-precos-entre-boi-gordo-e-femeas-sinaliza-mudancas-no-ciclo-pecuario_521525.html"
+    },
+    {
+      "name": "FeedFood",
+      "url": "https://feedfood.com.br/diferenca-entre-boi-gordo-e-femeas-sinaliza-mudanca-no-ciclo-pecuario/"
+    }
+  ],
+  "tags": [
+    "pecuaria",
+    "agronegócio",
+    "canal rural agricultura"
+  ],
+  "entities": {
+    "pessoas": [],
+    "empresas": [],
+    "organizacoes": [
+      "Canal Rural Agricultura",
+      "Cepea",
+      "MAPA"
+    ],
+    "locais": [
+      "Brasil"
+    ],
+    "commodities": [
+      "Soja",
+      "Milho",
+      "Boi Gordo"
+    ]
+  },
+  "nlp": {
+    "importance_score": 8.8,
+    "sentiment": "neutral",
+    "cluster_id": "cluster-2026-11-26-0032",
+    "topics": [
+      "pecuaria",
+      "mercado agro"
+    ],
+    "key_points": [
+      "O mercado físico do boi gordo apresentou, nesta quarta-feira (25), movimentos distintos entre as regiões brasileiras. Enquanto algumas praças registram acomodações e recuos nas cotações, Rondônia se destaca pela menor disponibilidade de animais para abate, fator que tem sustentado reajustes positivos no estado.",
+      "Nas praças , as escalas de abate variam entre cinco e oito dias úteis. As grandes unidades frigoríficas do Centro-Sul apresentam maior conforto nas programações, reduzindo a necessidade de novas compras e limitando a força das altas da arroba. Já os frigoríficos de menor porte enfrentam mais dificuldades para compor suas escalas."
+    ],
+    "tan_summary": "O mercado físico do boi gordo apresentou, nesta quarta-feira (25), movimentos distintos entre as regiões brasileiras. Enquanto algumas praças registram acomodações e recuos nas cotações, Rondônia se destaca pela menor disponibilidade de animais para abate, fator que tem sustentado reajustes positivos no estado."
+  }
+}

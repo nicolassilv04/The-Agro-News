@@ -1,6 +1,7 @@
 ---
 import type { Edition, NewsItem } from '../types/content';
 import { getEditionUrl } from '../lib/urls';
+import { getRelativeTime, getDayOfWeekName } from '../lib/formatting';
 
 interface Props {
   edition: Edition;
@@ -12,15 +13,15 @@ interface Props {
 
 const {
   edition,
-  badge = 'MATINAL',
-  timeAgo = 'hoje',
+  badge,
+  timeAgo,
   image = 'https://images.unsplash.com/photo-1500937386664-56d1dfef3854?auto=format&fit=crop&w=800&q=80',
 } = Astro.props;
 
 const editionUrl = getEditionUrl(edition.slug);
-
-// Extract day name from edition date or formatted_date
-const dayOfWeek = edition.date ? new Date(edition.date + 'T12:00:00Z').toLocaleDateString('pt-BR', { weekday: 'long' }).toUpperCase().split('-')[0] : 'EDIÇÃO';
+const computedDay = edition.date ? getDayOfWeekName(edition.date) : 'EDIÇÃO';
+const displayBadge = badge || computedDay;
+const displayTimeAgo = timeAgo || (edition.date ? getRelativeTime(edition.date) : 'recente');
 ---
 
 <a href={editionUrl} class="the-news-card" aria-label={`Acessar ${edition.title}`}>
@@ -32,12 +33,12 @@ const dayOfWeek = edition.date ? new Date(edition.date + 'T12:00:00Z').toLocaleD
       loading="lazy"
     />
     <div class="the-news-badge-overlay">
-      <span>{badge || dayOfWeek}</span>
+      <span>{displayBadge}</span>
     </div>
   </div>
 
   <div class="the-news-card-body">
-    <span class="the-news-card-time">{timeAgo}</span>
+    <span class="the-news-card-time">{displayTimeAgo}</span>
     <h3 class="the-news-card-title">{edition.formatted_date}</h3>
     <p class="the-news-card-sub">{edition.summary}</p>
     <div class="the-news-card-footer">

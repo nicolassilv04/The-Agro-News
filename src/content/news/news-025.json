@@ -25,21 +25,52 @@
       "url": "#"
     }
   ],
-  "tags": ["politica", "pronaf", "agricultura-familiar", "credito", "energia-solar", "mda"],
+  "tags": [
+    "politica",
+    "pronaf",
+    "agricultura-familiar",
+    "credito",
+    "energia-solar",
+    "mda"
+  ],
   "entities": {
-    "pessoas": ["Paulo Teixeira"],
-    "empresas": ["Cresol", "Sicredi", "Banco do Nordeste"],
-    "organizacoes": ["MDA", "CONTAG"],
-    "locais": ["Brasília", "Recife", "Chapecó"],
-    "produtos": ["Kits de Energia Fotovoltaica Rural", "Microtratores Tobatta"],
-    "commodities": ["Hortifrúti e Leite"]
+    "pessoas": [
+      "Paulo Teixeira"
+    ],
+    "empresas": [
+      "Cresol",
+      "Sicredi",
+      "Banco do Nordeste"
+    ],
+    "organizacoes": [
+      "MDA",
+      "CONTAG"
+    ],
+    "locais": [
+      "Brasília",
+      "Recife",
+      "Chapecó"
+    ],
+    "produtos": [
+      "Kits de Energia Fotovoltaica Rural",
+      "Microtratores Tobatta"
+    ],
+    "commodities": [
+      "Hortifrúti e Leite"
+    ]
   },
-  "regions": ["Nacional"],
+  "regions": [
+    "Nacional"
+  ],
   "nlp": {
     "importance_score": 0.83,
     "sentiment": "positive",
     "cluster_id": "cluster-politica-pronaf-2026",
-    "topics": ["Agricultura Familiar", "Pronaf", "Crédito Orientado"],
+    "topics": [
+      "Agricultura Familiar",
+      "Pronaf",
+      "Crédito Orientado"
+    ],
     "key_points": [
       "Programa Pronaf Mais Alimentos disponibiliza linhas de financiamento com juros de 2,5% a.a.",
       "Foco na aquisição de energia solar, microtratores e irrigação sustentável.",
@@ -48,5 +79,11 @@
     ],
     "tan_summary": "Governo reforça crédito do Pronaf para modernização e transição energética de pequenas propriedades rurais. Recursos com juros subsidiados estimulam a sustentabilidade e a produtividade da agricultura familiar."
   },
-  "related_news": ["news-005", "news-010", "news-018"]
+  "related_news": [
+    "news-005",
+    "news-010",
+    "news-018"
+  ],
+  "heroImage": "https://images.unsplash.com/photo-1530836369250-ef72a3f5cda8?auto=format&fit=crop&w=1200&q=85",
+  "heroAlt": "Pronaf reforça repasses de crédito voltados para a modernização da agricultura familiar"
 }

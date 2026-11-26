@@ -25,21 +25,54 @@
       "url": "#"
     }
   ],
-  "tags": ["mercado", "cafe", "arabica", "nova-york", "ice-futures", "minas-gerais"],
+  "tags": [
+    "mercado",
+    "cafe",
+    "arabica",
+    "nova-york",
+    "ice-futures",
+    "minas-gerais"
+  ],
   "entities": {
-    "pessoas": ["Silvanio Guimarães"],
-    "empresas": ["Cooxupé", "Neumann Kaffee Gruppe", "Nestlé"],
-    "organizacoes": ["CECAFÉ", "ICE Futures US"],
-    "locais": ["Nova York", "Minas Gerais", "Colômbia", "Antuérpia"],
-    "produtos": ["Café Arábica Fino", "Café Beneficiado"],
-    "commodities": ["Café"]
+    "pessoas": [
+      "Silvanio Guimarães"
+    ],
+    "empresas": [
+      "Cooxupé",
+      "Neumann Kaffee Gruppe",
+      "Nestlé"
+    ],
+    "organizacoes": [
+      "CECAFÉ",
+      "ICE Futures US"
+    ],
+    "locais": [
+      "Nova York",
+      "Minas Gerais",
+      "Colômbia",
+      "Antuérpia"
+    ],
+    "produtos": [
+      "Café Arábica Fino",
+      "Café Beneficiado"
+    ],
+    "commodities": [
+      "Café"
+    ]
   },
-  "regions": ["Sudeste", "Internacional"],
+  "regions": [
+    "Sudeste",
+    "Internacional"
+  ],
   "nlp": {
     "importance_score": 0.9,
     "sentiment": "positive",
     "cluster_id": "cluster-mercado-cafe-2026",
-    "topics": ["Cotação do Café", "Bolsa de Nova York", "Exportação de Café"],
+    "topics": [
+      "Cotação do Café",
+      "Bolsa de Nova York",
+      "Exportação de Café"
+    ],
     "key_points": [
       "Café arábica atinge US$ 2,42 por libra-peso na Bolsa de Nova York.",
       "Estoques certificados europeus continuam em níveis baixos.",
@@ -48,5 +81,11 @@
     ],
     "tan_summary": "Alta nos contratos futuros do café arábica na Bolsa de Nova York reflete aperto na oferta global e estoques reduzidos no exterior. Cafeicultores brasileiros aproveitam o momento favorável para realizar vendas pontuais."
   },
-  "related_news": ["news-001", "news-008", "news-019"]
+  "related_news": [
+    "news-001",
+    "news-008",
+    "news-019"
+  ],
+  "heroImage": "https://images.unsplash.com/photo-1530836369250-ef72a3f5cda8?auto=format&fit=crop&w=1200&q=85",
+  "heroAlt": "Café arábica volta a operar em patamares elevados na Bolsa de Nova York por apreensão com estoques"
 }

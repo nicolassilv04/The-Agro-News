@@ -103,10 +103,37 @@ const seo = {
       <!-- TAN SUMMARY (NLP) -->
       <NlpSummary nlp={newsItem.nlp} />
 
-      <!-- ARTICLE BODY -->
+      <!-- ARTICLE BODY (Formatted HTML with full styling and link to original source) -->
       <section class="newsletter-body-copy" style="margin-top: 1.5rem;">
-        {newsItem.content.split('\n\n').map((p) => <p>{p}</p>)}
+        {newsItem.content.split('\n\n').map((block) => {
+          const trimmed = block.trim();
+          if (!trimmed) return null;
+          return trimmed.startsWith('<') ? (
+            <Fragment set:html={trimmed} />
+          ) : (
+            <p>{trimmed}</p>
+          );
+        })}
+
+        {newsItem.source?.url && newsItem.source.url !== '#' && (
+          <div style="margin: 2.5rem 0 1.5rem 0; padding: 1.25rem 1.5rem; background-color: #ecfdf5; border: 1.5px solid #10b981; border-radius: 10px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 14px;">
+            <div>
+              <span style="font-size: 0.75rem; color: #065f46; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; display: block; margin-bottom: 2px;">MATÉRIA NA ÍNTEGRA</span>
+              <span style="font-size: 0.95rem; color: #047857;">Consulte a cobertura jornalística completa publicada por <strong>{newsItem.source.name}</strong></span>
+            </div>
+            <a
+              href={newsItem.source.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-primary"
+              style="font-size: 0.85rem; padding: 0.6rem 1.2rem; text-decoration: none; font-weight: 600; box-shadow: 0 2px 4px rgba(16, 185, 129, 0.2);"
+            >
+              Acessar notícia original &rarr;
+            </a>
+          </div>
+        )}
       </section>
+
 
       <!-- NLP KEY POINTS -->
       <NlpKeyPoints nlp={newsItem.nlp} />

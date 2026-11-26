@@ -38,19 +38,45 @@
     "itamaraty"
   ],
   "entities": {
-    "pessoas": ["Mauro Vieira", "Ursula von der Leyen"],
-    "empresas": ["CNA Brasil", "BusinessEurope"],
-    "organizacoes": ["Mercosul", "Comissão Europeia", "Itamaraty"],
-    "locais": ["Bruxelas", "Brasília", "Buenos Aires"],
-    "produtos": ["Suco de Laranja", "Carne Bovina Quota Hilton", "Café Especiais"],
-    "commodities": ["Comércio Livre Bloco a Bloco"]
+    "pessoas": [
+      "Mauro Vieira",
+      "Ursula von der Leyen"
+    ],
+    "empresas": [
+      "CNA Brasil",
+      "BusinessEurope"
+    ],
+    "organizacoes": [
+      "Mercosul",
+      "Comissão Europeia",
+      "Itamaraty"
+    ],
+    "locais": [
+      "Bruxelas",
+      "Brasília",
+      "Buenos Aires"
+    ],
+    "produtos": [
+      "Suco de Laranja",
+      "Carne Bovina Quota Hilton",
+      "Café Especiais"
+    ],
+    "commodities": [
+      "Comércio Livre Bloco a Bloco"
+    ]
   },
-  "regions": ["Internacional"],
+  "regions": [
+    "Internacional"
+  ],
   "nlp": {
     "importance_score": 0.91,
     "sentiment": "positive",
     "cluster_id": "cluster-internacional-mercosul-2026",
-    "topics": ["Acordos de Livre Comércio", "Mercosul - União Europeia", "Geopolítica Agrícola"],
+    "topics": [
+      "Acordos de Livre Comércio",
+      "Mercosul - União Europeia",
+      "Geopolítica Agrícola"
+    ],
     "key_points": [
       "Avanço significativo na redação final do anexo ambiental do acordo Mercosul-UE.",
       "Zerar tarifas para suco de laranja, frutas e carnes em prazos de carência.",
@@ -59,5 +85,11 @@
     ],
     "tan_summary": "Reuniões em Bruxelas aproximam Mercosul e União Europeia do fechamento do acordo birregional. A harmonização das exigências ambientais garante acesso privilegiado para os produtos agropecuários do Brasil."
   },
-  "related_news": ["news-006", "news-007", "news-016"]
+  "related_news": [
+    "news-006",
+    "news-007",
+    "news-016"
+  ],
+  "heroImage": "https://images.unsplash.com/photo-1574943320219-553eb213f72d?auto=format&fit=crop&w=1200&q=85",
+  "heroAlt": "Negociadores do Mercosul e União Europeia avançam em cláusulas ambientais para conclusão de tratado"
 }

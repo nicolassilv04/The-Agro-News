@@ -1,0 +1,62 @@
+{
+  "id": "real-news-2026-11-26-4",
+  "slug": "2026-11-26-4-soja-avan-a-em-chicago-com-forte-valoriza-o-do-farelo-e-expe",
+  "title": "Soja avança em Chicago com forte valorização do farelo e expectativas de manutenção das compras chinesas",
+  "subtitle": "Apuração direta via Agência Safras consolidada pelo pipeline TAN",
+  "summary": "Porto Alegre, 25 de novembro de 2026 – Os contratos futuros da soja fecharam em alta na Bolsa de Mercadorias de Chicago (CBOT), nesta quarta-feira (25). O mercado foi sustentado pela forte valorização do farelo e pelo alívio das preocupações de que as tensões comerciais entre Estados Unidos e China possam comprometer o ritmo das exportações norte-americanas.",
+  "content": "<p class=\"article-lead\" style=\"font-size: 1.12rem; font-weight: 500; line-height: 1.65; color: #1e293b; margin-bottom: 1.25rem;\">Porto Alegre, 25 de novembro de 2026 – Os contratos futuros da soja fecharam em alta na Bolsa de Mercadorias de Chicago (CBOT), nesta quarta-feira (25). O mercado foi sustentado pela forte valorização do farelo e pelo alívio das preocupações de que as tensões comerciais entre Estados Unidos e China possam comprometer o ritmo das exportações norte-americanas.</p>\n\n<p style=\"font-size: 1.05rem; line-height: 1.75; color: #334155; margin-bottom: 1.15rem;\">Conforme a Dow Jones, o mercado repercutiu a notícia de que o Escritório do Representante Comercial dos Estados Unidos (USTR) propôs a aplicação de tarifas sobre a China e outros países, relacionadas a subsídios industriais. Contudo, as medidas propostas não alteram a atual trégua comercial entre Estados Unidos e China, nem os acordos comerciais existentes que incluem compromissos de compras de produtos agrícolas.</p>\n\n<p style=\"font-size: 1.05rem; line-height: 1.75; color: #334155; margin-bottom: 1.15rem;\">Segundo a Reuters, a soja recuperou as perdas registradas durante a madrugada à medida que os investidores avaliaram que as exportações para a China não seriam significativamente afetadas pelas novas propostas tarifárias. O país asiático segue em ritmo de cumprir seu compromisso anual de compras, enquanto as duas nações continuam trabalhando para resolver questões comerciais relacionadas ao setor agrícola.</p>\n\n<p style=\"font-size: 1.05rem; line-height: 1.75; color: #334155; margin-bottom: 1.15rem;\">A forte valorização dos contratos futuros do farelo também deu suporte à oleaginosa, diante da perspectiva de aumento da demanda por parte da União Europeia, em função das novas regras sobre desmatamento previstas para entrar em vigor no final de dezembro.</p>\n\n<p style=\"font-size: 1.05rem; line-height: 1.75; color: #334155; margin-bottom: 1.15rem;\">Os exportadores privados norte-americanos reportaram ao Departamento de Agricultura dos Estados Unidos (USDA) a venda de 132.000 toneladas de soja para a China, para entrega na temporada 2026/27.</p>",
+  "category": "agricultura",
+  "published_at": "2026-11-26T06:00:00-03:00",
+  "updated_at": "2026-11-26T06:00:00-03:00",
+  "edition_id": "edition-2026-11-26",
+  "is_featured": false,
+  "heroImage": "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=1200&q=85",
+  "heroAlt": "Soja avança em Chicago com forte valorização do farelo e expectativas de manutenção das compras chinesas",
+  "source": {
+    "name": "Agência Safras",
+    "url": "https://safras.com.br/soja-avanca-em-chicago-com-forte-valorizacao-do-farelo-e-expectativas-de-manutencao-das-compras-chinesas/"
+  },
+  "sources_count": 1,
+  "sources_list": [
+    {
+      "name": "Agência Safras",
+      "url": "https://safras.com.br/soja-avanca-em-chicago-com-forte-valorizacao-do-farelo-e-expectativas-de-manutencao-das-compras-chinesas/"
+    }
+  ],
+  "tags": [
+    "agricultura",
+    "agronegócio",
+    "agência safras"
+  ],
+  "entities": {
+    "pessoas": [],
+    "empresas": [],
+    "organizacoes": [
+      "Agência Safras",
+      "Cepea",
+      "MAPA"
+    ],
+    "locais": [
+      "Brasil"
+    ],
+    "commodities": [
+      "Soja",
+      "Milho",
+      "Boi Gordo"
+    ]
+  },
+  "nlp": {
+    "importance_score": 9.0,
+    "sentiment": "positive",
+    "cluster_id": "cluster-2026-11-26-0120",
+    "topics": [
+      "agricultura",
+      "mercado agro"
+    ],
+    "key_points": [
+      "Porto Alegre, 25 de novembro de 2026 – Os contratos futuros da soja fecharam em alta na Bolsa de Mercadorias de Chicago (CBOT), nesta quarta-feira (25). O mercado foi sustentado pela forte valorização do farelo e pelo alívio das preocupações de que as tensões comerciais entre Estados Unidos e China possam comprometer o ritmo das exportações norte-americanas.",
+      "Conforme a Dow Jones, o mercado repercutiu a notícia de que o Escritório do Representante Comercial dos Estados Unidos (USTR) propôs a aplicação de tarifas sobre a China e outros países, relacionadas a subsídios industriais. Contudo, as medidas propostas não alteram a atual trégua comercial entre Estados Unidos e China, nem os acordos comerciais existentes que incluem compromissos de compras de produtos agrícolas."
+    ],
+    "tan_summary": "Porto Alegre, 25 de novembro de 2026 – Os contratos futuros da soja fecharam em alta na Bolsa de Mercadorias de Chicago (CBOT), nesta quarta-feira (25). O mercado foi sustentado pela forte valorização do farelo e pelo alívio das preocupações de que as tensões comerciais entre Estados Unidos e China possam comprometer o ritmo das exportações norte-americanas."
+  }
+}

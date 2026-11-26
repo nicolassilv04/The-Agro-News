@@ -25,21 +25,54 @@
       "url": "#"
     }
   ],
-  "tags": ["pecuaria", "boi-gordo", "arroba", "exportacao-carne", "frigorificos", "china"],
+  "tags": [
+    "pecuaria",
+    "boi-gordo",
+    "arroba",
+    "exportacao-carne",
+    "frigorificos",
+    "china"
+  ],
   "entities": {
-    "pessoas": ["Fernando Junqueira"],
-    "empresas": ["JBS", "Minerva Foods", "Marfrig"],
-    "organizacoes": ["Abiec", "Cana"],
-    "locais": ["São Paulo", "Mato Grosso", "Goiás", "China"],
-    "produtos": ["Carne Bovina in Natura", "Arroba do Boi"],
-    "commodities": ["Boi Gordo"]
+    "pessoas": [
+      "Fernando Junqueira"
+    ],
+    "empresas": [
+      "JBS",
+      "Minerva Foods",
+      "Marfrig"
+    ],
+    "organizacoes": [
+      "Abiec",
+      "Cana"
+    ],
+    "locais": [
+      "São Paulo",
+      "Mato Grosso",
+      "Goiás",
+      "China"
+    ],
+    "produtos": [
+      "Carne Bovina in Natura",
+      "Arroba do Boi"
+    ],
+    "commodities": [
+      "Boi Gordo"
+    ]
   },
-  "regions": ["Sudeste", "Centro-Oeste"],
+  "regions": [
+    "Sudeste",
+    "Centro-Oeste"
+  ],
   "nlp": {
     "importance_score": 0.83,
     "sentiment": "positive",
     "cluster_id": "cluster-pecuaria-boi-2026",
-    "topics": ["Pecuária de Corte", "Cotação do Boi Gordo", "Exportação de Carne"],
+    "topics": [
+      "Pecuária de Corte",
+      "Cotação do Boi Gordo",
+      "Exportação de Carne"
+    ],
     "key_points": [
       "Preço da arroba do boi gordo opera em alta atingindo R$ 265 nas praças paulistas.",
       "Frigoríficos trabalham com escalas de abate controladas de até 8 dias.",
@@ -48,5 +81,11 @@
     ],
     "tan_summary": "Mercado pecuário mantém viés autista com arroba do boi gordo valorizada nas praças paulistas e mato-grossenses. Escalas de abate confortáveis e forte demanda chinesa impulsionam as cotações."
   },
-  "related_news": ["news-009", "news-014", "news-022"]
+  "related_news": [
+    "news-009",
+    "news-014",
+    "news-022"
+  ],
+  "heroImage": "https://images.unsplash.com/photo-1560493676-04071c5f467b?auto=format&fit=crop&w=1200&q=85",
+  "heroAlt": "Mercado boiadeiro reage e cotações do boi gordo encontram suporte firme com forte ritmo de abate"
 }

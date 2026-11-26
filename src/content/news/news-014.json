@@ -29,21 +29,54 @@
       "url": "#"
     }
   ],
-  "tags": ["pecuaria", "sanidade", "febre-aftosa", "woah", "exportacao", "carne"],
+  "tags": [
+    "pecuaria",
+    "sanidade",
+    "febre-aftosa",
+    "woah",
+    "exportacao",
+    "carne"
+  ],
   "entities": {
-    "pessoas": ["Dr. Luiz Carlos de Oliveira"],
-    "empresas": ["BRF", "Seara", "Frigol"],
-    "organizacoes": ["WOAH", "MAPA", "IAGRO"],
-    "locais": ["Paris", "Brasília", "Japão", "Coreia do Sul"],
-    "produtos": ["Carne Suína", "Cortes Nobres Bovinos"],
-    "commodities": ["Carne Bovina e Suína"]
+    "pessoas": [
+      "Dr. Luiz Carlos de Oliveira"
+    ],
+    "empresas": [
+      "BRF",
+      "Seara",
+      "Frigol"
+    ],
+    "organizacoes": [
+      "WOAH",
+      "MAPA",
+      "IAGRO"
+    ],
+    "locais": [
+      "Paris",
+      "Brasília",
+      "Japão",
+      "Coreia do Sul"
+    ],
+    "produtos": [
+      "Carne Suína",
+      "Cortes Nobres Bovinos"
+    ],
+    "commodities": [
+      "Carne Bovina e Suína"
+    ]
   },
-  "regions": ["Nacional"],
+  "regions": [
+    "Nacional"
+  ],
   "nlp": {
     "importance_score": 0.95,
     "sentiment": "positive",
     "cluster_id": "cluster-pecuaria-sanidade-2026",
-    "topics": ["Sanidade Animal", "Febre Aftosa", "Acesso a Mercados"],
+    "topics": [
+      "Sanidade Animal",
+      "Febre Aftosa",
+      "Acesso a Mercados"
+    ],
     "key_points": [
       "WOAH confirma ampliação das zonas brasileiras livres de aftosa sem vacinação.",
       "Abertura de negociações comerciais prioritárias com Japão e Coreia do Sul.",
@@ -52,5 +85,11 @@
     ],
     "tan_summary": "Homologação internacional confirma o Brasil como zona livre de febre aftosa sem vacinação em escala nacional. O feito histórico viabiliza a entrada de cortes brasileiros em mercados premium de alto valor agregado."
   },
-  "related_news": ["news-004", "news-009", "news-022"]
+  "related_news": [
+    "news-004",
+    "news-009",
+    "news-022"
+  ],
+  "heroImage": "https://images.unsplash.com/photo-1560493676-04071c5f467b?auto=format&fit=crop&w=1200&q=85",
+  "heroAlt": "Brasil consolida status internacional de zona livre de febre aftosa sem vacinação"
 }

@@ -181,11 +181,34 @@ const categoryImages: Record<string, string> = {
 
               <div class="newsletter-body-copy" style="margin-top: 1.25rem;">
                 {
-                  item.content.split('\n\n').map((paragraph) => (
-                    <p>{paragraph}</p>
-                  ))
+                  item.content.split('\n\n').map((paragraph) => {
+                    const trimmed = paragraph.trim();
+                    if (!trimmed) return null;
+                    return trimmed.startsWith('<') ? (
+                      <Fragment set:html={trimmed} />
+                    ) : (
+                      <p>{trimmed}</p>
+                    );
+                  })
                 }
               </div>
+
+              {item.source?.url && item.source.url !== '#' && (
+                <div style="margin: 1.25rem 0; padding: 0.9rem 1.15rem; background-color: #ecfdf5; border: 1px solid #10b981; border-radius: 8px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;">
+                  <span style="font-size: 0.9rem; color: #065f46;">
+                    Fonte original: <strong>{item.source.name}</strong>
+                  </span>
+                  <a
+                    href={item.source.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="btn btn-primary btn-sm"
+                    style="font-size: 0.82rem; padding: 0.45rem 0.9rem; text-decoration: none;"
+                  >
+                    Acessar notícia original &rarr;
+                  </a>
+                </div>
+              )}
 
               {item.nlp && item.nlp.key_points && item.nlp.key_points.length > 0 && (
                 <div class="newsletter-ps-box">

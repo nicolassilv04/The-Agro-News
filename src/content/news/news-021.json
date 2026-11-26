@@ -25,21 +25,51 @@
       "url": "#"
     }
   ],
-  "tags": ["agricultura", "cafe", "conilon", "espirito-santo", "produtividade", "irrigacao"],
+  "tags": [
+    "agricultura",
+    "cafe",
+    "conilon",
+    "espirito-santo",
+    "produtividade",
+    "irrigacao"
+  ],
   "entities": {
-    "pessoas": ["Luiz Carlos Bastianello"],
-    "empresas": ["Cooabriel", "Realcafé"],
-    "organizacoes": ["INCAPER", "Conab"],
-    "locais": ["Linhares", "São Mateus", "Espírito Santo"],
-    "produtos": ["Café Conilon Tipo 7", "Café Solúvel"],
-    "commodities": ["Café Robusta"]
+    "pessoas": [
+      "Luiz Carlos Bastianello"
+    ],
+    "empresas": [
+      "Cooabriel",
+      "Realcafé"
+    ],
+    "organizacoes": [
+      "INCAPER",
+      "Conab"
+    ],
+    "locais": [
+      "Linhares",
+      "São Mateus",
+      "Espírito Santo"
+    ],
+    "produtos": [
+      "Café Conilon Tipo 7",
+      "Café Solúvel"
+    ],
+    "commodities": [
+      "Café Robusta"
+    ]
   },
-  "regions": ["Sudeste"],
+  "regions": [
+    "Sudeste"
+  ],
   "nlp": {
     "importance_score": 0.82,
     "sentiment": "positive",
     "cluster_id": "cluster-agricultura-conilon-2026",
-    "topics": ["Produção de Café", "Café Conilon", "Irrigação no Campo"],
+    "topics": [
+      "Produção de Café",
+      "Café Conilon",
+      "Irrigação no Campo"
+    ],
     "key_points": [
       "Espírito Santo encerra colheita do conilon com marca recorde de produção.",
       "Média de produtividade atinge 55 sacas por hectare no estado.",
@@ -48,5 +78,11 @@
     ],
     "tan_summary": "Espírito Santo alcança resultado histórico na colheita do café conilon. A combinação de irrigação eficiente e técnicas avançadas de manejo elevou a produtividade capixaba a patamares inéditos."
   },
-  "related_news": ["news-008", "news-015", "news-018"]
+  "related_news": [
+    "news-008",
+    "news-015",
+    "news-018"
+  ],
+  "heroImage": "https://images.unsplash.com/photo-1500937386664-56d1dfef3854?auto=format&fit=crop&w=1200&q=85",
+  "heroAlt": "Produção de café conilon no Espírito Santo supera expectativas e bate recorde de produtividade"
 }

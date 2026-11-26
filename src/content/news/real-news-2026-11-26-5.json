@@ -1,0 +1,66 @@
+{
+  "id": "real-news-2026-11-26-5",
+  "slug": "2026-11-26-5-brasil-critica-poss-vel-novo-tarifa-o-dos-eua-e-diz-que-n-o-",
+  "title": "Brasil critica possível novo tarifaço dos EUA e diz que não cederá",
+  "subtitle": "Apuração direta via Agência Safras consolidada pelo pipeline TAN",
+  "summary": "Porto Alegre, 26 de novembro de 2026 – O governo brasileiro expressou indignação diante da decisão do governo dos Estados Unidos, anunciada nesta quarta-feira (25), de recomendar a imposição de novas tarifas para a importação de aeronaves e açúcar produzidos no Brasil.",
+  "content": "<p class=\"article-lead\" style=\"font-size: 1.12rem; font-weight: 500; line-height: 1.65; color: #1e293b; margin-bottom: 1.25rem;\">Porto Alegre, 26 de novembro de 2026 – O governo brasileiro expressou indignação diante da decisão do governo dos Estados Unidos, anunciada nesta quarta-feira (25), de recomendar a imposição de novas tarifas para a importação de aeronaves e açúcar produzidos no Brasil.</p>\n\n<p style=\"font-size: 1.05rem; line-height: 1.75; color: #334155; margin-bottom: 1.15rem;\">Em nota divulgada no fim da tarde, a Secretaria de Comunicação Social da Presidência da República (Secom) afirmou se tratar de uma pressão do país norte-americano para forçar o Brasil a alterar regras a respeito do Pix, dentre outras.</p>\n\n<p style=\"font-size: 1.05rem; line-height: 1.75; color: #334155; margin-bottom: 1.15rem;\">“Fica evidente que a nova recomendação é feita com o objetivo de pressionar o governo para que haja alterações em medidas regulatórias nacionais relacionadas ao sistema de pagamentos Pix, comércio digital, acordos preferenciais, dentre outros, como consta do anúncio de hoje”, disse.</p>\n\n<p style=\"font-size: 1.05rem; line-height: 1.75; color: #334155; margin-bottom: 1.15rem;\">A proposta de novas tarifas foi anunciada pelo Representante de Comércio dos Estados Unidos (USTR), Jamieson Greer, com quem o governo brasileiro já se reunia para resolver as questões referentes ao tarifaço já imposto. A Secom afirmou se tratar de uma ameaça em meio às negociações.</p>\n\n<p style=\"font-size: 1.05rem; line-height: 1.75; color: #334155; margin-bottom: 1.15rem;\">“A decisão unilateral do USTR constitui uma ação inaceitável dentro do processo negociador bilateral em curso. O Brasil não cederá a esse tipo de ameaça”, acrescentou.</p>",
+  "category": "politica",
+  "published_at": "2026-11-26T06:00:00-03:00",
+  "updated_at": "2026-11-26T06:00:00-03:00",
+  "edition_id": "edition-2026-11-26",
+  "is_featured": false,
+  "heroImage": "https://images.unsplash.com/photo-1526778548025-fa2f459cd5c1?auto=format&fit=crop&w=1200&q=85",
+  "heroAlt": "Brasil critica possível novo tarifaço dos EUA e diz que não cederá",
+  "source": {
+    "name": "Agência Safras",
+    "url": "https://safras.com.br/brasil-critica-possivel-novo-tarifaco-dos-eua-e-diz-que-nao-cedera/"
+  },
+  "sources_count": 2,
+  "sources_list": [
+    {
+      "name": "Compre Rural",
+      "url": "https://www.comprerural.com/brasil-critica-possivel-novo-tarifaco-dos-eua-e-diz-que-nao-cedera/"
+    },
+    {
+      "name": "Agência Safras",
+      "url": "https://safras.com.br/brasil-critica-possivel-novo-tarifaco-dos-eua-e-diz-que-nao-cedera/"
+    }
+  ],
+  "tags": [
+    "politica",
+    "agronegócio",
+    "agência safras"
+  ],
+  "entities": {
+    "pessoas": [],
+    "empresas": [],
+    "organizacoes": [
+      "Agência Safras",
+      "Cepea",
+      "MAPA"
+    ],
+    "locais": [
+      "Brasil"
+    ],
+    "commodities": [
+      "Soja",
+      "Milho",
+      "Boi Gordo"
+    ]
+  },
+  "nlp": {
+    "importance_score": 8.7,
+    "sentiment": "negative",
+    "cluster_id": "cluster-2026-11-26-0012",
+    "topics": [
+      "politica",
+      "mercado agro"
+    ],
+    "key_points": [
+      "Porto Alegre, 26 de novembro de 2026 – O governo brasileiro expressou indignação diante da decisão do governo dos Estados Unidos, anunciada nesta quarta-feira (25), de recomendar a imposição de novas tarifas para a importação de aeronaves e açúcar produzidos no Brasil.",
+      "Em nota divulgada no fim da tarde, a Secretaria de Comunicação Social da Presidência da República (Secom) afirmou se tratar de uma pressão do país norte-americano para forçar o Brasil a alterar regras a respeito do Pix, dentre outras."
+    ],
+    "tan_summary": "Porto Alegre, 26 de novembro de 2026 – O governo brasileiro expressou indignação diante da decisão do governo dos Estados Unidos, anunciada nesta quarta-feira (25), de recomendar a imposição de novas tarifas para a importação de aeronaves e açúcar produzidos no Brasil."
+  }
+}

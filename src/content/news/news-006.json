@@ -25,21 +25,50 @@
       "url": "#"
     }
   ],
-  "tags": ["sustentabilidade", "carbono", "esg", "embrapa", "plantio-direto", "certificacao"],
+  "tags": [
+    "sustentabilidade",
+    "carbono",
+    "esg",
+    "embrapa",
+    "plantio-direto",
+    "certificacao"
+  ],
   "entities": {
-    "pessoas": ["Dra. Mariane Mendes"],
-    "empresas": ["Verra Standard", "CarbonAgro Solutions"],
-    "organizacoes": ["Embrapa Solos", "ONU Meio Ambiente"],
-    "locais": ["Brasília", "Genebra", "Mato Grosso"],
-    "produtos": ["Créditos de Carbono Tropicais"],
-    "commodities": ["Crédito Voluntário de Carbono"]
+    "pessoas": [
+      "Dra. Mariane Mendes"
+    ],
+    "empresas": [
+      "Verra Standard",
+      "CarbonAgro Solutions"
+    ],
+    "organizacoes": [
+      "Embrapa Solos",
+      "ONU Meio Ambiente"
+    ],
+    "locais": [
+      "Brasília",
+      "Genebra",
+      "Mato Grosso"
+    ],
+    "produtos": [
+      "Créditos de Carbono Tropicais"
+    ],
+    "commodities": [
+      "Crédito Voluntário de Carbono"
+    ]
   },
-  "regions": ["Nacional"],
+  "regions": [
+    "Nacional"
+  ],
   "nlp": {
     "importance_score": 0.89,
     "sentiment": "positive",
     "cluster_id": "cluster-sustentabilidade-carbono-2026",
-    "topics": ["Mercado de Carbono", "Agricultura Regenerativa", "Sustentabilidade"],
+    "topics": [
+      "Mercado de Carbono",
+      "Agricultura Regenerativa",
+      "Sustentabilidade"
+    ],
     "key_points": [
       "Nova metodologia de medição de carbono em solo tropical recebe aprovação internacional.",
       "Produtores rurais poderão comercializar créditos no mercado global.",
@@ -48,5 +77,11 @@
     ],
     "tan_summary": "Aprovação de nova metodologia científica valida o potencial do solo brasileiro na retenção de carbono. A certificação abre portas para a remuneração direta de produtores por serviços ambientais prestados."
   },
-  "related_news": ["news-005", "news-012", "news-017"]
+  "related_news": [
+    "news-005",
+    "news-012",
+    "news-017"
+  ],
+  "heroImage": "https://images.unsplash.com/photo-1586771107445-d3ca888129ff?auto=format&fit=crop&w=1200&q=85",
+  "heroAlt": "Projetos de créditos de carbono no Agro brasileiro recebem validação internacional de alto padrão"
 }

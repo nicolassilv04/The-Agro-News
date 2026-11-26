@@ -1,0 +1,74 @@
+{
+  "id": "real-news-2026-11-26-1",
+  "slug": "2026-11-26-1-o-etanol-de-milho-cresceu-agora-a-ind-stria-precisa-extrair-",
+  "title": "O etanol de milho cresceu. Agora a indústria precisa extrair mais eficiência do que já construiu",
+  "subtitle": "Apuração direta via AgFeed consolidada pelo pipeline TAN",
+  "summary": "A indústria brasileira de etanol de milho é jovem, mas já responde por 28% da produção nacional, com 11,5 bilhões de litros. Em 2028, segundo projeções do Bradesco BBI apresentadas no TECO — encontro da cadeia promovido pela Novonesis em São Paulo, no mês de outubro —, essa fatia deve chegar a 38%, ou 16,5 bilhões de litros.",
+  "content": "<p class=\"article-lead\" style=\"font-size: 1.12rem; font-weight: 500; line-height: 1.65; color: #1e293b; margin-bottom: 1.25rem;\">A indústria brasileira de etanol de milho é jovem, mas já responde por 28% da produção nacional, com 11,5 bilhões de litros. Em 2028, segundo projeções do Bradesco BBI apresentadas no TECO — encontro da cadeia promovido pela Novonesis em São Paulo, no mês de outubro —, essa fatia deve chegar a 38%, ou 16,5 bilhões de litros.</p>\n\n<p style=\"font-size: 1.05rem; line-height: 1.75; color: #334155; margin-bottom: 1.15rem;\">A questão é que a mesma abundância que viabilizou a expansão acelerada começa a pressionar a rentabilidade as empresas do segmento. Com mais plantas em operação, a oferta de etanol cresce mais rápido que o consumo — e a de coprodutos na mesma velocidade. A produção brasileira de DDG e DDGS saltou de 300 mil toneladas na safra 2017/18 para 4,8 milhões em 2025/26, com previsão de 6,1 milhões no ciclo seguinte.</p>\n\n<p style=\"font-size: 1.05rem; line-height: 1.75; color: #334155; margin-bottom: 1.15rem;\">\"Conforme a oferta de DDG vem crescendo, o preço e até o patamar de cobertura de custos do milho vêm diminuindo\", disse Henrique Brustolin, head de agronegócio, alimentos e bebidas do Bradesco BBI.</p>\n\n<p style=\"font-size: 1.05rem; line-height: 1.75; color: #334155; margin-bottom: 1.15rem;\">Nesse cenário, a eficiência industrial deixa de ser assunto de engenharia e passa a ser pauta estratégica na gestão.</p>\n\n<p style=\"font-size: 1.05rem; line-height: 1.75; color: #334155; margin-bottom: 1.15rem;\">Um estudo da Katzen, empresa especializada em projetos industriais para usinas de biocombustíveis, aponta que algumas plantas já estabilizaram a produção em patamares de referência do setor, produzindo em torno de 445 litros de etanol de 23 quilos de óleo por tonelada de milho.</p>",
+  "category": "mercado",
+  "published_at": "2026-11-26T06:00:00-03:00",
+  "updated_at": "2026-11-26T06:00:00-03:00",
+  "edition_id": "edition-2026-11-26",
+  "is_featured": true,
+  "heroImage": "https://images.unsplash.com/photo-1592982537447-7440770cbfc9?auto=format&fit=crop&w=1200&q=85",
+  "heroAlt": "O etanol de milho cresceu. Agora a indústria precisa extrair mais eficiência do que já construiu",
+  "source": {
+    "name": "AgFeed",
+    "url": "https://agfeed.com.br/agro-brands/apresentado-por-novonesis/o-etanol-de-milho-cresceu-agora-a-industria-precisa-extrair-mais-eficiencia-do-que-ja-construiu"
+  },
+  "sources_count": 4,
+  "sources_list": [
+    {
+      "name": "Canal Rural",
+      "url": "https://www.canalrural.com.br/agricultura/deficit-de-armazenagem-em-mato-grosso-deve-crescer-53-ate-2035-36-projeta-imea/"
+    },
+    {
+      "name": "Canal Rural",
+      "url": "https://www.canalrural.com.br/economia/mme-descarta-risco-de-desabastecimento-de-etanol-anidro-na-entressafra-da-cana/"
+    },
+    {
+      "name": "Canal Rural",
+      "url": "https://www.canalrural.com.br/pecuaria/arroba-do-boi-gordo-volta-a-subir-em-sp-mas-recua-no-mercado-futuro/"
+    },
+    {
+      "name": "Canal Rural Agricultura",
+      "url": "https://www.canalrural.com.br/agricultura/agronegocio/marcas-do-agro-precisam-ir-alem-do-produto-para-conquistar-valor/"
+    }
+  ],
+  "tags": [
+    "mercado",
+    "agronegócio",
+    "agfeed"
+  ],
+  "entities": {
+    "pessoas": [],
+    "empresas": [],
+    "organizacoes": [
+      "AgFeed",
+      "Cepea",
+      "MAPA"
+    ],
+    "locais": [
+      "Brasil"
+    ],
+    "commodities": [
+      "Soja",
+      "Milho",
+      "Boi Gordo"
+    ]
+  },
+  "nlp": {
+    "importance_score": 9.4,
+    "sentiment": "positive",
+    "cluster_id": "cluster-2026-11-26-0016",
+    "topics": [
+      "mercado",
+      "mercado agro"
+    ],
+    "key_points": [
+      "A indústria brasileira de etanol de milho é jovem, mas já responde por 28% da produção nacional, com 11,5 bilhões de litros. Em 2028, segundo projeções do Bradesco BBI apresentadas no TECO — encontro da cadeia promovido pela Novonesis em São Paulo, no mês de outubro —, essa fatia deve chegar a 38%, ou 16,5 bilhões de litros.",
+      "A questão é que a mesma abundância que viabilizou a expansão acelerada começa a pressionar a rentabilidade as empresas do segmento. Com mais plantas em operação, a oferta de etanol cresce mais rápido que o consumo — e a de coprodutos na mesma velocidade. A produção brasileira de DDG e DDGS saltou de 300 mil toneladas na safra 2017/18 para 4,8 milhões em 2025/26, com previsão de 6,1 milhões no ciclo seguinte."
+    ],
+    "tan_summary": "A indústria brasileira de etanol de milho é jovem, mas já responde por 28% da produção nacional, com 11,5 bilhões de litros. Em 2028, segundo projeções do Bradesco BBI apresentadas no TECO — encontro da cadeia promovido pela Novonesis em São Paulo, no mês de outubro —, essa fatia deve chegar a 38%, ou 16,5 bilhões de litros."
+  }
+}

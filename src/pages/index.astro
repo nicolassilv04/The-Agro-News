@@ -126,13 +126,9 @@ const sampleImages = [
     <div class="editions-grid" id="editionsGrid">
       {
         editions.map((ed, index) => {
-          const badges = ['QUINTA', 'QUARTA', 'TERÇA', 'MATINAL'];
-          const timeAgos = ['9 hours ago', '21 hours ago', 'Sep 08, 2026', 'Sep 07, 2026'];
           return (
             <EditionCard
               edition={ed}
-              badge={badges[index % badges.length]}
-              timeAgo={timeAgos[index % timeAgos.length]}
               image={sampleImages[index % sampleImages.length]}
             />
           );
