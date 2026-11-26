@@ -20,6 +20,7 @@ if str(_RAIZ) not in sys.path:
 from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.schedulers.background import BackgroundScheduler
 from apscheduler.triggers.interval import IntervalTrigger
+from apscheduler.triggers.cron import CronTrigger
 
 from coleta.config import (
     INTERVALO_HORAS_PADRAO,
@@ -141,6 +142,26 @@ class AgendadorColeta:
             coalesce=True,
             max_instances=1,
             misfire_grace_time=MISFIRE_GRACE_TIME,
+        )
+
+        # Sprint 4 — Card 8.15 / Tarefa 3: Agendamento pontualmente às 05h00 da manhã
+        def _executar_pipeline_diario_wrapper():
+            try:
+                from scripts.pipeline_diario import PipelineDiarioOrquestrador
+                orq = PipelineDiarioOrquestrador(db=self.db)
+                orq.executar_ciclo()
+            except Exception as e:
+                self.logger.exception("Falha ao executar pipeline diário das 05h00: %s", e)
+
+        self.scheduler.add_job(
+            func=_executar_pipeline_diario_wrapper,
+            trigger=CronTrigger(hour=5, minute=0),
+            id="job_pipeline_diario_master_05h",
+            name="Pipeline Diário Master The Agro News (05:00 AM)",
+            replace_existing=True,
+            coalesce=True,
+            max_instances=1,
+            misfire_grace_time=600,
         )
 
         # Captura de sinais para finalização limpa (Graceful Shutdown)

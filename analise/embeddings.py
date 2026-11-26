@@ -40,18 +40,18 @@ def obter_modelo() -> SentenceTransformer:
 # Funções públicas
 # ---------------------------------------------------------------------------
 
-def gerar_texto_indexavel(titulo: str, lead: Optional[str], corpo: Optional[str]) -> str:
+def gerar_texto_indexavel(titulo: str, lead: Optional[str], corpo: Optional[str] = None) -> str:
     """
-    Concatena título + lead + primeiros 500 caracteres do corpo para criar
-    um texto compacto que representa semanticamente a matéria.
-    Prioriza título e lead para reduzir ruído de conteúdo publicitário.
+    Concatena título e lead do artigo (conforme especificação da Sprint 1 Dupla B,
+    Card 8.2: 'rotina de concatenação otimizada de título e lead do artigo').
+    Se o lead não estiver preenchido, utiliza o início do corpo como fallback.
+    Evita encadeamento indevido de ruídos ou parágrafos institucionais do corpo.
     """
     partes = [titulo.strip()]
     if lead and lead.strip():
         partes.append(lead.strip())
-    if corpo and corpo.strip():
-        # Limitar corpo para reduzir custo computacional do embedding
-        partes.append(corpo.strip()[:500])
+    elif corpo and corpo.strip():
+        partes.append(corpo.strip()[:250])
     return " ".join(partes)
 
 

@@ -131,6 +131,27 @@ class DatabaseManager:
                 );
             """)
 
+            # Tabela de edições da newsletter (Sprint 4 - Card 8.15 / Tarefa 3)
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS edicoes (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    data_edicao TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'aguardando_aprovacao_curador',
+                    titulo TEXT,
+                    resumo TEXT,
+                    conteudo_json TEXT NOT NULL,
+                    html_newsletter TEXT,
+                    criado_em TEXT NOT NULL,
+                    atualizado_em TEXT
+                );
+            """)
+            cursor.execute("""
+                CREATE INDEX IF NOT EXISTS idx_edicoes_data ON edicoes(data_edicao);
+            """)
+            cursor.execute("""
+                CREATE INDEX IF NOT EXISTS idx_edicoes_status ON edicoes(status);
+            """)
+
             conn.commit()
             logger.info("Banco de dados inicializado com sucesso em %s", self.db_path)
 
@@ -629,4 +650,87 @@ class DatabaseManager:
                 (data_edicao,),
             )
             return [dict(row) for row in cursor.fetchall()]
+
+    # =========================================================================
+    # Sprint 4 — Métodos de suporte a edições da newsletter (Tarefas 2 e 3)
+    # =========================================================================
+
+    def salvar_edicao(
+        self,
+        data_edicao: str,
+        conteudo_json: Dict[str, Any] | str,
+        status: str = "aguardando_aprovacao_curador",
+        titulo: Optional[str] = None,
+        resumo: Optional[str] = None,
+        html_newsletter: Optional[str] = None,
+    ) -> int:
+        """
+        Salva uma edição completa no banco de dados com status aguardando_aprovacao_curador.
+        """
+        agora = datetime.now(timezone.utc).isoformat()
+        json_str = (
+            json.dumps(conteudo_json, ensure_ascii=False)
+            if isinstance(conteudo_json, (dict, list))
+            else str(conteudo_json)
+        )
+
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                INSERT INTO edicoes (
+                    data_edicao, status, titulo, resumo, conteudo_json,
+                    html_newsletter, criado_em, atualizado_em
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+                """,
+                (
+                    data_edicao,
+                    status,
+                    titulo or f"The Agro News — Edição de {data_edicao}",
+                    resumo or "As 5 principais notícias do agronegócio.",
+                    json_str,
+                    html_newsletter,
+                    agora,
+                    agora,
+                ),
+            )
+            conn.commit()
+            return cursor.lastrowid or 0
+
+    def obter_edicao_por_data(self, data_edicao: str) -> Optional[Dict[str, Any]]:
+        """Retorna a edição mais recente de uma data específica."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT id, data_edicao, status, titulo, resumo, conteudo_json,
+                       html_newsletter, criado_em, atualizado_em
+                FROM edicoes
+                WHERE data_edicao = ?
+                ORDER BY id DESC
+                LIMIT 1;
+                """,
+                (data_edicao,),
+            )
+            row = cursor.fetchone()
+            if not row:
+                return None
+            res = dict(row)
+            try:
+                res["conteudo_json"] = json.loads(res["conteudo_json"])
+            except Exception:
+                pass
+            return res
+
+    def atualizar_status_edicao(self, edicao_id: int, novo_status: str) -> bool:
+        """Atualiza o status de uma edição (ex: aguardando_aprovacao_curador -> aprovado_enviado)."""
+        agora = datetime.now(timezone.utc).isoformat()
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                "UPDATE edicoes SET status = ?, atualizado_em = ? WHERE id = ?;",
+                (novo_status, agora, edicao_id),
+            )
+            conn.commit()
+            return cursor.rowcount > 0
 
