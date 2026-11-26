@@ -4,6 +4,7 @@ Suporta SQLite nativo (padrão) e PostgreSQL com restrição de unicidade na URL
 Sprint 2 - Dupla A (Cards 8.1 e 8.7 / US-1, US-2, US-7).
 Sprint 3 - Suporte a colunas ML: cluster_id, sentimento, intensidade, justificativa, embedding_json.
 Suporte a segmentação por verticais de notícias (categoria/idioma).
+Sprint 4 - Tabela edicao_diaria para seleção greedy dos 5 stories diários.
 """
 
 import json
@@ -117,8 +118,24 @@ class DatabaseManager:
                 );
             """)
 
+            # Sprint 4 — Tabela de execuções do monitor de portais
+            cursor.execute("""
+                CREATE TABLE IF NOT EXISTS monitor_execucoes (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    verificado_em TEXT NOT NULL,
+                    total_portais INTEGER NOT NULL,
+                    portais_inativos INTEGER NOT NULL,
+                    portais_inativos_nomes TEXT,
+                    alerta_enviado_telegram INTEGER DEFAULT 0,
+                    alerta_enviado_discord INTEGER DEFAULT 0
+                );
+            """)
+
             conn.commit()
             logger.info("Banco de dados inicializado com sucesso em %s", self.db_path)
+
+        # Sprint 4 — inicializar tabela de edição diária
+        self.inicializar_tabela_edicao_diaria()
 
     def url_existe(self, url: str) -> bool:
         """
@@ -393,6 +410,68 @@ class DatabaseManager:
             )
             return [dict(row) for row in cursor.fetchall()]
 
+    # =========================================================================
+    # Sprint 4 — Métodos do monitor de saúde dos portais
+    # =========================================================================
+
+    def registrar_verificacao_monitor(
+        self,
+        verificado_em: str,
+        total_portais: int,
+        portais_inativos: int,
+        nomes_inativos: List[str],
+        alerta_telegram: bool,
+        alerta_discord: bool,
+    ) -> None:
+        """Persiste resultado de verificação do monitor na tabela monitor_execucoes."""
+        nomes_json = json.dumps(nomes_inativos, ensure_ascii=False)
+        with self.get_connection() as conn:
+            conn.execute(
+                """
+                INSERT INTO monitor_execucoes (
+                    verificado_em, total_portais, portais_inativos,
+                    portais_inativos_nomes, alerta_enviado_telegram, alerta_enviado_discord
+                ) VALUES (?, ?, ?, ?, ?, ?);
+                """,
+                (
+                    verificado_em,
+                    total_portais,
+                    portais_inativos,
+                    nomes_json,
+                    int(alerta_telegram),
+                    int(alerta_discord),
+                ),
+            )
+            conn.commit()
+        logger.debug(
+            "Verificação monitor registrada: %d portais inativos em %s",
+            portais_inativos,
+            verificado_em,
+        )
+
+    def obter_artigos_por_portal_ultimas_24h(
+        self, portal_nome: str
+    ) -> tuple[int, Optional[str]]:
+        """
+        Retorna (count, ultimo_criado_em) para o portal nas últimas 24h.
+        Usa a coluna criado_em como referência (timestamp de ingestão no banco).
+        """
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT COUNT(*) AS cnt, MAX(criado_em) AS ultimo
+                FROM artigos
+                WHERE criado_em >= datetime('now', '-24 hours')
+                  AND portal_nome = ?;
+                """,
+                (portal_nome,),
+            )
+            row = cursor.fetchone()
+            if row:
+                return int(row["cnt"]), row["ultimo"]
+            return 0, None
+
     def obter_artigos_por_cluster(self, cluster_id: str) -> List[Dict[str, Any]]:
         """Retorna todos os artigos pertencentes a um cluster específico."""
         with self.get_connection() as conn:
@@ -407,6 +486,147 @@ class DatabaseManager:
                 ORDER BY publicado_em DESC;
                 """,
                 (cluster_id,),
+            )
+            return [dict(row) for row in cursor.fetchall()]
+
+    # =========================================================================
+    # Sprint 4 — Polymarket
+    # =========================================================================
+
+    def atualizar_polymarket(self, artigo_id: int, previsao) -> None:
+        """Salva dados Polymarket no artigo. Faz migração suave das colunas."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            # Migração suave (colunas podem não existir ainda)
+            cursor.execute("PRAGMA table_info(artigos);")
+            cols = {r["name"] for r in cursor.fetchall()}
+            for col, tipo in [
+                ("polymarket_pergunta", "TEXT"),
+                ("polymarket_prob_sim", "INTEGER"),
+                ("polymarket_prob_nao", "INTEGER"),
+                ("polymarket_gatilho", "TEXT"),
+                ("polymarket_prazo_dias", "INTEGER"),
+            ]:
+                if col not in cols:
+                    cursor.execute(f"ALTER TABLE artigos ADD COLUMN {col} {tipo};")
+
+            cursor.execute(
+                """
+                UPDATE artigos SET
+                    polymarket_pergunta=?,
+                    polymarket_prob_sim=?,
+                    polymarket_prob_nao=?,
+                    polymarket_gatilho=?,
+                    polymarket_prazo_dias=?
+                WHERE id=?
+                """,
+                (
+                    previsao.pergunta,
+                    previsao.prob_sim,
+                    previsao.prob_nao,
+                    previsao.gatilho,
+                    previsao.prazo_dias,
+                    artigo_id,
+                ),
+            )
+            conn.commit()
+
+    # =========================================================================
+    # Sprint 4 — Edição diária (seleção greedy dos 5 stories)
+    # =========================================================================
+
+    def inicializar_tabela_edicao_diaria(self) -> None:
+        """Cria a tabela de edição diária se não existir (migração suave)."""
+        with self.get_connection() as conn:
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS edicao_diaria (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    data_edicao TEXT NOT NULL,
+                    posicao INTEGER NOT NULL,
+                    cluster_id TEXT NOT NULL,
+                    artigo_central_id INTEGER,
+                    macro_tema TEXT NOT NULL,
+                    score REAL NOT NULL,
+                    aprovado INTEGER NOT NULL DEFAULT 0,
+                    criado_em TEXT NOT NULL,
+                    UNIQUE(data_edicao, posicao)
+                );
+            """)
+            conn.execute("""
+                CREATE INDEX IF NOT EXISTS idx_edicao_data
+                ON edicao_diaria(data_edicao);
+            """)
+            conn.commit()
+            logger.debug("Tabela edicao_diaria verificada/criada.")
+
+    def salvar_edicao_diaria(self, data_edicao: str, stories: List[Dict]) -> None:
+        """
+        Insere/substitui os stories da edição diária.
+
+        Args:
+            data_edicao: Data no formato 'YYYY-MM-DD'.
+            stories: Lista de dicts com as chaves:
+                     posicao (int), cluster_id (str), artigo_central_id (int|None),
+                     macro_tema (str), score (float).
+        """
+        criado_em = __import__("datetime").datetime.now(
+            __import__("datetime").timezone.utc
+        ).isoformat()
+
+        with self.get_connection() as conn:
+            conn.executemany(
+                """
+                INSERT INTO edicao_diaria
+                    (data_edicao, posicao, cluster_id, artigo_central_id,
+                     macro_tema, score, aprovado, criado_em)
+                VALUES (?, ?, ?, ?, ?, ?, 0, ?)
+                ON CONFLICT(data_edicao, posicao) DO UPDATE SET
+                    cluster_id       = excluded.cluster_id,
+                    artigo_central_id = excluded.artigo_central_id,
+                    macro_tema       = excluded.macro_tema,
+                    score            = excluded.score,
+                    aprovado         = 0,
+                    criado_em        = excluded.criado_em;
+                """,
+                [
+                    (
+                        data_edicao,
+                        s["posicao"],
+                        s["cluster_id"],
+                        s.get("artigo_central_id"),
+                        s["macro_tema"],
+                        s["score"],
+                        criado_em,
+                    )
+                    for s in stories
+                ],
+            )
+            conn.commit()
+        logger.info(
+            "Edição diária %s salva: %d stories persistidos.", data_edicao, len(stories)
+        )
+
+    def obter_edicao_diaria(self, data_edicao: str) -> List[Dict[str, Any]]:
+        """
+        Retorna os stories da edição de uma data específica, ordenados por posição.
+
+        Args:
+            data_edicao: Data no formato 'YYYY-MM-DD'.
+
+        Returns:
+            Lista de dicts com todos os campos da tabela edicao_diaria.
+        """
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT id, data_edicao, posicao, cluster_id, artigo_central_id,
+                       macro_tema, score, aprovado, criado_em
+                FROM edicao_diaria
+                WHERE data_edicao = ?
+                ORDER BY posicao ASC;
+                """,
+                (data_edicao,),
             )
             return [dict(row) for row in cursor.fetchall()]
 

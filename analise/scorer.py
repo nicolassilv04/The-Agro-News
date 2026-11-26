@@ -8,7 +8,8 @@ Implementa:
   - Ordenação e ranking de clusters das últimas 24 horas
   - Garantia: 4 portais distintos sempre > 5 publicações de 1 único portal
     Prova: (4×3.0 + 4×1.0 = 16.0) > (1×3.0 + 5×1.0 = 8.0) ✓
-Sprint 3 — The Agro News.
+  - Multiplicador NER +1.5 para clusters com entidades estratégicas (Sprint 4)
+Sprint 3/4 — The Agro News.
 """
 
 from __future__ import annotations
@@ -50,6 +51,8 @@ class ClusterRanking:
     artigo_central_titulo: Optional[str]   # Título do artigo central
     artigo_central_lead: Optional[str]     # Lead do artigo central
     artigos: List[Dict[str, Any]] = field(default_factory=list)  # Artigos do cluster
+    # Sprint 4 — NER: entidades estratégicas identificadas no artigo central
+    entidades_estrategicas: List[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
         return {
@@ -63,6 +66,7 @@ class ClusterRanking:
             "artigo_central_id": self.artigo_central_id,
             "artigo_central_titulo": self.artigo_central_titulo,
             "artigo_central_lead": self.artigo_central_lead,
+            "entidades_estrategicas": self.entidades_estrategicas,
         }
 
 
@@ -168,14 +172,25 @@ def _identificar_central(artigos: List[Dict[str, Any]]) -> Optional[Dict[str, An
 # Função principal de ranking
 # ---------------------------------------------------------------------------
 
-def rankear_clusters(artigos: List[Dict[str, Any]]) -> List[ClusterRanking]:
+def rankear_clusters(
+    artigos: List[Dict[str, Any]],
+    aplicar_ner: bool = True,
+) -> List[ClusterRanking]:
     """
     Agrupa artigos por cluster_id, calcula score e retorna lista ordenada
     decrescentemente por score.
 
+    Sprint 4: quando `aplicar_ner=True`, aplica NER estratégico no artigo
+    central de cada cluster e multiplica o score por 1.5 quando há menção
+    a entidades estratégicas (commodities, órgãos, países, macro, clima,
+    regulatório).
+
     Args:
-        artigos: Lista de dicts do banco (campo obrigatório: 'cluster_id', 'portal_nome').
-                 Tipicamente vinda de DatabaseManager.obter_artigos_ultimas_24h().
+        artigos: Lista de dicts do banco (campo obrigatório: 'cluster_id',
+                 'portal_nome'). Tipicamente vinda de
+                 DatabaseManager.obter_artigos_ultimas_24h().
+        aplicar_ner: Se True (padrão), integra peso estratégico via NER.
+                     Passe False para manter comportamento da Sprint 3.
 
     Returns:
         Lista de ClusterRanking ordenada por score (maior primeiro).
@@ -216,6 +231,29 @@ def rankear_clusters(artigos: List[Dict[str, Any]]) -> List[ClusterRanking]:
                 artigos=membros,
             )
         )
+
+    # Sprint 4 — NER: ajustar scores com peso estratégico
+    if aplicar_ner and rankings:
+        try:
+            from analise.ner_entidades import extrair_entidades, aplicar_peso_ner  # noqa: PLC0415
+            amplificados = 0
+            for cluster in rankings:
+                titulo = cluster.artigo_central_titulo or ""
+                lead = cluster.artigo_central_lead or ""
+                texto = f"{titulo}. {lead}".strip()
+                resultado_ner = extrair_entidades(texto)
+                score_ner = aplicar_peso_ner(cluster, resultado_ner)
+                if score_ner != cluster.score:
+                    amplificados += 1
+                cluster.score = score_ner
+                cluster.entidades_estrategicas = resultado_ner["termos_estrategicos"]
+            logger.info(
+                "NER aplicado em rankear_clusters: %d/%d clusters amplificados.",
+                amplificados,
+                len(rankings),
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("NER indisponível em rankear_clusters, scores sem ajuste: %s", exc)
 
     # Ordenar decrescentemente por score (desempate por diversidade, depois volume)
     rankings.sort(key=lambda r: (r.score, r.diversidade_fontes, r.volume_total), reverse=True)

@@ -1,16 +1,17 @@
 """
 Orquestrador do pipeline de análise ML do The Agro News.
-Coordena os três blocos da Sprint 3:
+Coordena os quatro blocos da Sprint 3/4:
   1. Geração de embeddings + clusterização DBSCAN
   2. Análise de sentimento agro (Gemini Few-Shot)
   3. Score e ranking de clusters das últimas 24h
+  4. Seleção greedy da edição diária (5 stories, Sprint 4)
 
 Uso via CLI:
   python -m analise.pipeline_ml --run         # Processa artigos pendentes
   python -m analise.pipeline_ml --rank-24h    # Exibe ranking das últimas 24h
   python -m analise.pipeline_ml --status      # Exibe estatísticas do banco
 
-Sprint 3 — The Agro News.
+Sprint 3/4 — The Agro News.
 """
 
 from __future__ import annotations
@@ -179,8 +180,40 @@ class PipelineML:
                 metricas["duracao_sentimento_s"], len(resultados_sentimento),
             )
 
+            # ------------------------------------------------------------
+            # 5. Geração de previsões Polymarket (artigos centrais)
+            # ------------------------------------------------------------
+            logger.info("=== PASSO 5: Polymarket ===")
+            t_poly = time.perf_counter()
+            from analise.polymarket import gerar_previsoes_lote
+
+            centrais_ids = {r.artigo_id for r in resultados_cluster if r.e_central}
+            artigos_para_poly = [a for a in artigos_para_sentimento if a["id"] in centrais_ids]
+            if not artigos_para_poly:
+                artigos_para_poly = artigos_para_sentimento
+
+            previsoes = gerar_previsoes_lote(artigos_para_poly)
+            for artigo_id, prev in previsoes.items():
+                self.db.atualizar_polymarket(artigo_id, prev)
+
+            metricas["artigos_com_polymarket"] = len(previsoes)
+            metricas["duracao_polymarket_s"] = round(time.perf_counter() - t_poly, 2)
+            logger.info(
+                "Polymarket gerado em %.2fs para %d artigos.",
+                metricas["duracao_polymarket_s"], len(previsoes),
+            )
+
         # ----------------------------------------------------------------
-        # 5. Finalização
+        # 6. Seleção Greedy da Edição Diária (Sprint 4)
+        # ----------------------------------------------------------------
+        logger.info("=== PASSO 6: Seleção Greedy ===")
+        from analise.seletor import gerar_edicao_diaria
+
+        edicao = gerar_edicao_diaria(db=self.db)
+        metricas["stories_selecionados"] = len(edicao)
+
+        # ----------------------------------------------------------------
+        # 7. Finalização
         # ----------------------------------------------------------------
         metricas["duracao_total_s"] = round(time.perf_counter() - inicio, 2)
         logger.info(

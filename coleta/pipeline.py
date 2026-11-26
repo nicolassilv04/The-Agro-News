@@ -186,6 +186,19 @@ class PipelineColeta:
         except Exception as err_audit:
             logger.error("Falha ao registrar auditoria no banco: %s", err_audit, exc_info=True)
 
+        # Rotina de verificação de portais após o ciclo de ingestão (Sprint 4)
+        if not categoria_filtro:
+            try:
+                from coleta.monitor import executar_verificacao_completa
+
+                resultado_monitor = executar_verificacao_completa(db=self.db)
+                metricas["monitor"] = {
+                    "portais_inativos": resultado_monitor["portais_inativos"],
+                    "alertas_enviados": resultado_monitor["alertas_enviados"],
+                }
+            except Exception as err_mon:
+                logger.error("Falha ao executar monitor de portais pós-coleta: %s", err_mon, exc_info=True)
+
         logger.info(
             "=== FIM DO CICLO DE COLETA: %s | Duração: %.2fs | Novas: %d | Ignoradas: %d | Erros: %d | Status: %s ===",
             fim_em.isoformat(),

@@ -30,6 +30,7 @@ from coleta.config import (
 )
 from coleta.pipeline import PipelineColeta
 from coleta.db import DatabaseManager
+from coleta.monitor import executar_verificacao_completa
 
 
 def configurar_logging(nivel: int = logging.INFO) -> logging.Logger:
@@ -123,6 +124,19 @@ class AgendadorColeta:
             trigger=trigger,
             id="job_coleta_agro",
             name="Coleta Periódica de Notícias do Agronegócio",
+            replace_existing=True,
+            coalesce=True,
+            max_instances=1,
+            misfire_grace_time=MISFIRE_GRACE_TIME,
+        )
+
+        # Sprint 4 — Monitor de saúde dos portais (1x por dia)
+        self.scheduler.add_job(
+            func=executar_verificacao_completa,
+            trigger="interval",
+            hours=24,
+            id="monitor_portais",
+            name="Monitor de Saúde dos Portais",
             replace_existing=True,
             coalesce=True,
             max_instances=1,
