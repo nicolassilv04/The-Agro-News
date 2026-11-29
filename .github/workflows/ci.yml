@@ -1,5 +1,10 @@
 name: CI
 
+# Workflow de Integração Contínua (CI)
+# Isolamento estrito: Este workflow roda em ambiente 'test' e NÃO possui acesso
+# a nenhum secret de produção (DATABASE_URL, GEMINI_API_KEY, etc.).
+# Todos os testes executam com mocks ou SQLite efêmero em diretório temporário.
+
 on:
   push:
   pull_request:
@@ -13,12 +18,15 @@ concurrency:
 
 jobs:
   python-tests:
+    name: Python Isolated Tests
     runs-on: ubuntu-latest
     env:
       TAN_ENV: test
+      # Garante ausência total de conexão externa
+      DATABASE_URL: ""
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
           cache: pip
@@ -29,10 +37,11 @@ jobs:
         run: python -m pytest -q
 
   static-site:
+    name: Static Site Lint & Build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: '26.13.1'
           cache: npm

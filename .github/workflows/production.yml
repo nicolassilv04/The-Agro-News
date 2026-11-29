@@ -1,0 +1,91 @@
+name: Production Pipeline
+
+on:
+  schedule:
+    # Disparo diário às 05:30 BRT (Horário de Brasília, UTC-3) = 08:30 UTC
+    - cron: '30 8 * * *'
+  workflow_dispatch:
+    inputs:
+      action:
+        description: 'Operação a executar em produção'
+        required: true
+        default: 'health_check'
+        type: choice
+        options:
+          - 'health_check'
+          - 'pipeline'
+          - 'export'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production-pipeline
+  cancel-in-progress: false
+
+jobs:
+  production-run:
+    name: Production Execution
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      # --- Configurações de Ambiente ---
+      TAN_ENV: production
+
+      # --- Variáveis não secretas de identificação do Neon ---
+      # Permitem validar se a DATABASE_URL aponta para o destino esperado (anti-spoofing)
+      TAN_EXPECTED_PRODUCTION_HOST: ${{ vars.TAN_EXPECTED_PRODUCTION_HOST || 'ep-little-river-b6g3n4c9-pooler.c-2.sa-east-1.aws.neon.tech' }}
+      TAN_EXPECTED_PRODUCTION_DATABASE: ${{ vars.TAN_EXPECTED_PRODUCTION_DATABASE || 'neondb' }}
+
+      # --- Modelo Gemini e Hiperparâmetros ML ---
+      GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-2.5-flash' }}
+      DBSCAN_EPS: ${{ vars.DBSCAN_EPS || '0.20' }}
+      DBSCAN_MIN_SAMPLES: ${{ vars.DBSCAN_MIN_SAMPLES || '1' }}
+
+      # --- Secrets Obrigatórios (cadastrados no repositório) ---
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      # Aceita GEMINI_API_KEY (padrão do código) ou alternativas comuns cadastradas
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY || secrets.GOOGLE_API_KEY || secrets.GOOGLE_GEMINI_API_KEY }}
+
+      # --- Secrets Opcionais (E-mail e Alertas) ---
+      RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+      SENDGRID_API_KEY: ${{ secrets.SENDGRID_API_KEY }}
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+
+      # --- Guardas de Autorização Explícitas de Produção ---
+      TAN_ALLOW_PRODUCTION_READS: CONFIRM_PRODUCTION_READ_ONLY
+      TAN_ALLOW_PRODUCTION_WRITES: CONFIRM_PRODUCTION_WRITES
+      TAN_ALLOW_PRODUCTION_PIPELINE: CONFIRM_PRODUCTION_PIPELINE
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+
+      - name: Health Check & Schema Verification (Read-Only)
+        run: |
+          python -m coleta.migrations check
+          python coleta/agendador.py --status --confirm-production-read
+
+      - name: Execute Daily Pipeline Master
+        if: ${{ github.event_name == 'schedule' || github.event.inputs.action == 'pipeline' }}
+        run: |
+          python scripts/pipeline_diario.py --run --confirm-write --confirm-production-write
+
+      - name: Export Approved Content to Astro
+        if: ${{ github.event.inputs.action == 'export' }}
+        run: |
+          python scripts/exportar_para_astro.py --todas-aprovadas --confirm-export --confirm-production-read
