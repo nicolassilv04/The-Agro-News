@@ -163,11 +163,18 @@ class ValidadorSchemaAstro:
                 f"Categoria inválida '{dados['category']}'. Deve ser uma de: {sorted(CATEGORIAS_VALIDAS)}"
             )
 
-        nlp = dados.get("nlp")
-        if nlp and isinstance(nlp, dict):
-            sent = nlp.get("sentiment")
-            if sent and sent not in {"positive", "negative", "neutral"}:
-                raise ValueError(f"Sentimento inválido no NLP: '{sent}'")
+        if "nlp" in dados:
+            nlp = dados["nlp"]
+            if not isinstance(nlp, dict):
+                raise ValueError("O campo 'nlp' da notícia deve ser um objeto.")
+            if "sentiment" in nlp and nlp["sentiment"] not in {
+                "positive",
+                "negative",
+                "neutral",
+            }:
+                raise ValueError(
+                    f"Sentimento inválido no NLP: '{nlp['sentiment']}'"
+                )
 
     @staticmethod
     def validar_edition(dados: Dict[str, Any]) -> None:
@@ -341,6 +348,16 @@ class ExportadorAstro:
 
             published_iso = f"{data_edicao}T06:00:00-03:00"
 
+            nlp_obj: Dict[str, Any] = {
+                "importance_score": round(float(topico.get("score", 10.0)), 1),
+                "cluster_id": str(topico.get("cluster_id", f"cluster-{data_edicao}-{idx}")),
+                "topics": [categoria, "agronegócio"],
+                "key_points": key_points,
+                "tan_summary": resumao,
+            }
+            if sentimento_astro is not None:
+                nlp_obj["sentiment"] = sentimento_astro
+
             news_obj: Dict[str, Any] = {
                 "id": news_id,
                 "slug": news_slug,
@@ -362,14 +379,7 @@ class ExportadorAstro:
                 },
                 "sources_count": len(topico.get("portais", [])) or 1,
                 "tags": [categoria, "agronegócio", "inteligência"],
-                "nlp": {
-                    "importance_score": round(float(topico.get("score", 10.0)), 1),
-                    "sentiment": sentimento_astro,
-                    "cluster_id": str(topico.get("cluster_id", f"cluster-{data_edicao}-{idx}")),
-                    "topics": [categoria, "agronegócio"],
-                    "key_points": key_points,
-                    "tan_summary": resumao,
-                },
+                "nlp": nlp_obj,
             }
 
             # Validação Zod estrita

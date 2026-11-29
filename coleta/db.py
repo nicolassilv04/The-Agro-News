@@ -1135,6 +1135,8 @@ def _is_postgres_question_operator(query: str, position: int) -> bool:
         previous_can_end_expression = before[-1] in ")]'\""
     if not previous_can_end_expression:
         return False
+    if after.startswith("?"):
+        return True
     return after[0] in "'\"$ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz_0123456789("
 
 

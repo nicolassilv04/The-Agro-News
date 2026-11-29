@@ -127,7 +127,7 @@ class TestTarefa2Polymarket(unittest.TestCase, _TempDbMixin):
 
     def test_gerar_previsao_com_gemini_mockado_e_persistencia(self):
         mock_modelo = MagicMock()
-        mock_modelo.generate_content.return_value = MagicMock(
+        mock_modelo.models.generate_content.return_value = MagicMock(
             text='{"pergunta": "O milho na B3 sobe até sexta-feira?", "prob_sim": 62, "prob_nao": 38, "gatilho": "Fechamento B3 sexta-feira", "prazo_dias": 4}'
         )
         prev = gerar_previsao_polymarket(

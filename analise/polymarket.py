@@ -19,40 +19,43 @@ from typing import TYPE_CHECKING, Optional
 
 try:
     from dotenv import load_dotenv
-    load_dotenv()
+    if os.environ.get("TAN_ENV", "").strip().lower() != "test":
+        load_dotenv()
 except ImportError:
     pass
 
 from pydantic import BaseModel, field_validator, model_validator
 
 if TYPE_CHECKING:
-    import google.generativeai as genai
+    from google.genai import Client
 
 logger = logging.getLogger("analise.polymarket")
 
 # ---------------------------------------------------------------------------
-# Configuração Gemini (lazy singleton compartilhado com sentimento.py)
+# Configuração Gemini (lazy singleton do módulo)
 # ---------------------------------------------------------------------------
 _GEMINI_CONFIGURADO = False
-_MODELO_IA: Optional["genai.GenerativeModel"] = None
+_MODELO_IA: Optional["Client"] = None
 
 
-def _obter_modelo_ia() -> "genai.GenerativeModel":
-    """Inicializa e retorna o modelo Gemini (lazy singleton)."""
+def _obter_modelo_ia() -> "Client":
+    """Inicializa e retorna o cliente Gemini (lazy singleton)."""
     global _GEMINI_CONFIGURADO, _MODELO_IA
     if not _GEMINI_CONFIGURADO:
-        import google.generativeai as genai
+        from google import genai
+
         chave = os.environ.get("GEMINI_API_KEY", "")
         if not chave:
             raise EnvironmentError(
                 "GEMINI_API_KEY não definida. Configure o arquivo .env."
             )
-        genai.configure(api_key=chave)
+        _MODELO_IA = genai.Client(api_key=chave)
         nome_modelo = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
-        _MODELO_IA = genai.GenerativeModel(nome_modelo)
         _GEMINI_CONFIGURADO = True
         logger.info("Modelo Gemini (polymarket) inicializado: %s", nome_modelo)
-    return _MODELO_IA  # type: ignore[return-value]
+    if _MODELO_IA is None:
+        raise RuntimeError("Cliente Gemini não foi inicializado.")
+    return _MODELO_IA
 
 
 # ---------------------------------------------------------------------------
@@ -221,7 +224,7 @@ def gerar_previsao_polymarket(
     titulo: str,
     lead: str | None,
     corpo_texto: str,
-    modelo_ia=None,  # opcional: reutiliza modelo do sentimento
+    modelo_ia=None,  # opcional: reutiliza cliente do sentimento
 ) -> Optional[PolymarketPrevisao]:
     """
     Gera previsão Polymarket para uma notícia agro.
@@ -244,8 +247,13 @@ def gerar_previsao_polymarket(
         # Tentativa 1
         for tentativa in range(1, 3):  # máx 2 tentativas
             try:
-                resposta = modelo.generate_content(prompt)
+                resposta = modelo.models.generate_content(
+                    model=os.environ.get("GEMINI_MODEL", "gemini-2.5-flash"),
+                    contents=prompt,
+                )
                 texto_resposta = resposta.text
+                if texto_resposta is None:
+                    raise ValueError("Gemini retornou uma resposta sem texto.")
 
                 dados = _parsear_resposta_json(texto_resposta)
 
@@ -325,7 +333,7 @@ def gerar_previsoes_lote(
 
     Args:
         artigos: Lista de dicts com chaves 'id', 'titulo', 'lead', 'corpo_texto'.
-        modelo_ia: Instância opcional de genai.GenerativeModel para reutilização.
+        modelo_ia: Cliente Gemini opcional para reutilização.
 
     Returns:
         Dict {artigo_id (int): PolymarketPrevisao}

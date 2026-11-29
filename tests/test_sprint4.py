@@ -8,6 +8,7 @@ import unittest
 import tempfile
 import shutil
 from pathlib import Path
+from unittest.mock import patch
 
 from analise.email_template import (
     renderizar_termometro_html,
@@ -103,14 +104,16 @@ class TestSprint4Aceite1(unittest.TestCase):
 
     def test_email_service_disparo_simulado(self):
         """Valida o serviço de e-mail com simulação local (Dry-Run)."""
-        service = EmailService(provider="simulado")
-        res = service.disparar_edicao(
-            edicao_data=self.edicao_mock,
-            destinatarios=["teste@theagronews.com.br"],
-        )
-        self.assertTrue(res["sucesso"])
-        self.assertEqual(res["provedor"], "simulado (dry-run)")
-        self.assertTrue(Path(res["preview_path"]).exists())
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with patch("analise.email_service.LOGS_DIR", Path(temp_dir)):
+                service = EmailService(provider="simulado")
+                res = service.disparar_edicao(
+                    edicao_data=self.edicao_mock,
+                    destinatarios=["teste@theagronews.com.br"],
+                )
+                self.assertTrue(res["sucesso"])
+                self.assertEqual(res["provedor"], "simulado (dry-run)")
+                self.assertTrue(Path(res["preview_path"]).exists())
 
 
 class TestSprint4BancoEDiario(unittest.TestCase):

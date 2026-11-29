@@ -11,7 +11,7 @@ from typing import Dict, Any, Optional, List
 
 from coleta.db import DatabaseManager
 from coleta.scrapers import AgroScraper
-from coleta.config import PORTAIS_CONFIG
+from coleta.config import PORTAIS_CONFIG, require_production_pipeline_authorization
 
 logger = logging.getLogger("coleta.pipeline")
 
@@ -36,6 +36,7 @@ class PipelineColeta:
         Permite filtrar por vertical (brasil, pecuaria, business, international).
         Retorna o resumo estatístico da rodada com métricas completas de auditoria.
         """
+        require_production_pipeline_authorization()
         inicio_em = datetime.now(timezone.utc)
         logger.info("=== INÍCIO DO CICLO DE COLETA: %s ===", inicio_em.isoformat())
 

@@ -6,11 +6,14 @@ Sprint 2 - Dupla A (Card 8.7 / US-7, US-15).
 
 import sys
 import signal
+import os
 import logging
 import argparse
 from logging.handlers import RotatingFileHandler
 from datetime import datetime
 from pathlib import Path
+from typing import List, Optional
+from zoneinfo import ZoneInfo
 
 # Garante que o diretório raiz esteja no sys.path mesmo ao rodar "python coleta/agendador.py"
 _RAIZ = Path(__file__).resolve().parents[1]
@@ -28,10 +31,14 @@ from coleta.config import (
     LOG_FILE_PATH,
     LOG_MAX_BYTES,
     LOG_BACKUP_COUNT,
+    require_production_pipeline_authorization,
+    require_production_read_url,
 )
 from coleta.pipeline import PipelineColeta
 from coleta.db import DatabaseManager
 from coleta.monitor import executar_verificacao_completa
+
+FUSO_EDITORIAL = ZoneInfo("America/Sao_Paulo")
 
 
 def configurar_logging(nivel: int = logging.INFO) -> logging.Logger:
@@ -110,6 +117,7 @@ class AgendadorColeta:
         """
         Inicia o agendador em modo contínuo (autonomia de 48h+).
         """
+        require_production_pipeline_authorization()
         configurar_logging()
 
         # Determina o gatilho de intervalo
@@ -144,20 +152,20 @@ class AgendadorColeta:
             misfire_grace_time=MISFIRE_GRACE_TIME,
         )
 
-        # Sprint 4 — Card 8.15 / Tarefa 3: Agendamento pontualmente às 05h00 da manhã
+        # Execução diária no fuso editorial configurado explicitamente.
         def _executar_pipeline_diario_wrapper():
             try:
                 from scripts.pipeline_diario import PipelineDiarioOrquestrador
                 orq = PipelineDiarioOrquestrador(db=self.db)
                 orq.executar_ciclo()
             except Exception as e:
-                self.logger.exception("Falha ao executar pipeline diário das 05h00: %s", e)
+                self.logger.exception("Falha ao executar pipeline diário das 05h30: %s", e)
 
         self.scheduler.add_job(
             func=_executar_pipeline_diario_wrapper,
-            trigger=CronTrigger(hour=5, minute=0),
+            trigger=CronTrigger(hour=5, minute=30, timezone=FUSO_EDITORIAL),
             id="job_pipeline_diario_master_05h",
-            name="Pipeline Diário Master The Agro News (05:00 AM)",
+            name="Pipeline Diário Master The Agro News (05:30 America/Sao_Paulo)",
             replace_existing=True,
             coalesce=True,
             max_instances=1,
@@ -192,7 +200,7 @@ class AgendadorColeta:
             self.logger.info("Agendador parado pelo usuário.")
 
 
-def main():
+def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         description="Agendador em Background da Coleta de Notícias - The Agro News"
     )
@@ -230,10 +238,37 @@ def main():
         action="store_true",
         help="Exibe as estatísticas do banco de dados e da última execução de coleta.",
     )
+    parser.add_argument("--confirm-write", action="store_true")
+    parser.add_argument("--confirm-production-write", action="store_true")
+    parser.add_argument("--confirm-production-read", action="store_true")
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    if args.status and args.run_once:
+        parser.error("--status e --run-once não podem ser usados juntos.")
+
+    environment = os.getenv("TAN_ENV", "").strip().lower()
+    if environment not in {"development", "test", "production"}:
+        parser.error("Defina TAN_ENV explicitamente.")
+    if args.status:
+        if environment == "production":
+            if not args.confirm_production_read:
+                parser.error("production exige --confirm-production-read.")
+            try:
+                require_production_read_url()
+            except (RuntimeError, ValueError) as exc:
+                parser.error(str(exc))
+    else:
+        if not args.confirm_write:
+            parser.error("coleta exige --confirm-write.")
+        if environment == "production":
+            if not args.confirm_production_write:
+                parser.error("production exige --confirm-production-write.")
+            try:
+                require_production_pipeline_authorization()
+            except RuntimeError as exc:
+                parser.error(str(exc))
+
     logger = configurar_logging()
-
     db = DatabaseManager()
 
     if args.status:
@@ -255,7 +290,7 @@ def main():
             print(f"  - Encontradas: {u['total_encontradas']} | Novas: {u['total_novas']} | Ignoradas: {u['total_ignoradas']} | Erros: {u['total_erros']}")
         else:
             print("  Nenhuma execução registrada até o momento.")
-        return
+        return 0
 
     if args.run_once:
         logger.info("Modo --run-once acionado. Executando um único ciclo de coleta...")
@@ -269,7 +304,7 @@ def main():
         print(f"Novas Inseridas:      {metricas['total_novas']}")
         print(f"Ignoradas (Já no BD): {metricas['total_ignoradas']}")
         print(f"Erros/Falhas:         {metricas['total_erros']}")
-        return
+        return 0
 
     agendador = AgendadorColeta(
         intervalo_horas=args.interval_hours,
@@ -278,6 +313,7 @@ def main():
         db_manager=db,
     )
     agendador.iniciar(executar_na_inicializacao=not args.no_run_on_start)
+    return 0
 
 
 if __name__ == "__main__":

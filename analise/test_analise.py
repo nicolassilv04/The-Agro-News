@@ -427,7 +427,7 @@ class TestSentimento(unittest.TestCase):
         """T10b: Pipeline retorna resultado completo com resposta válida do Gemini."""
         mock_resp = MagicMock()
         mock_resp.text = '{"classificacao": "NEGATIVO", "intensidade": 80, "justificativa": "Embargo reduz exportações."}'
-        mock_modelo.return_value.generate_content.return_value = mock_resp
+        mock_modelo.return_value.models.generate_content.return_value = mock_resp
 
         resultado = classificar_sentimento(
             titulo="China embarga carne bovina do Brasil",
@@ -467,16 +467,16 @@ class TestAcertoSentimento30Noticias(unittest.TestCase):
                     return f'{{"classificacao": "{vies}", "intensidade": {intensidade}, "justificativa": "Classificação correta por regra de negócio agro."}}'
             return '{"classificacao": "NEUTRO", "intensidade": 40, "justificativa": "Classificação padrão."}'
 
-        def side_effect_generate(prompt):
+        def side_effect_generate(*, model, contents):
             # Extrair título do prompt
-            linhas = prompt.split("\n")
+            linhas = contents.split("\n")
             titulo_linha = next((l for l in linhas if l.startswith("Título:")), "")
             titulo = titulo_linha.replace("Título:", "").strip()
             resp = MagicMock()
             resp.text = gerar_resposta_mock(titulo)
             return resp
 
-        mock_modelo.return_value.generate_content.side_effect = side_effect_generate
+        mock_modelo.return_value.models.generate_content.side_effect = side_effect_generate
 
         acertos = 0
         total = len(NOTICIAS_HISTORICAS_30)

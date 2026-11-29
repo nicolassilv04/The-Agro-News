@@ -14,7 +14,7 @@
 | Pagefind | Busca estática indexada no build |
 | Prettier | Formatação de código |
 | ESLint + eslint-plugin-astro | Qualidade de código |
-| GitHub Actions | CI/CD automático |
+| GitHub Actions | CI de build e testes (sem deploy) |
 
 ---
 
@@ -135,16 +135,18 @@ Futuro: API/NLP/CMS             → src/lib/content.ts → mesmas páginas
 
 ---
 
-## CI/CD
+## CI
 
-O arquivo `.github/workflows/ci.yml` executa automaticamente em cada `push` ou `pull_request` para `main`:
+O workflow `.github/workflows/ci.yml` roda em `push` e `pull_request`, em todos os
+branches. Ele verifica o build estático e a suíte Python em ambiente de teste,
+sem credenciais, banco remoto, coleta, envio de e-mail ou deploy:
 
-1. `npm ci` — instalação limpa
-2. `npm run check` — verificação TypeScript
-3. `npm run format:check` — verificação de formatação
-4. `npm run build` — build + Pagefind index
+1. `npm ci`, `npm run check` e `npm run build` — verificação e build Astro/Pagefind.
+2. `python -m pip install -r requirements.txt` e `python -m pytest -q` com `TAN_ENV=test`.
 
-O `dist/` gerado é compatível com deploy em Cloudflare Pages, Netlify, Vercel ou GitHub Pages sem configuração adicional de servidor.
+O workflow é CI, não CD: não publica o site nem executa tarefas agendadas. O
+`dist/` pode ser publicado em Cloudflare Pages, Netlify, Vercel ou GitHub Pages
+somente por um processo de deploy separado, ainda não configurado.
 
 ---
 
@@ -177,21 +179,25 @@ Módulo Python localizado em `coleta/` que implementa a ingestão autônoma de n
 ### Comandos
 
 ```bash
-# Instalar dependências Python
-python -m pip install apscheduler trafilatura beautifulsoup4 feedparser requests
+# Instalar dependências Python declaradas
+python -m pip install -r requirements.txt
 
-# Executar um único ciclo de coleta (ideal para testes)
-python -m coleta.agendador --run-once
+# Para testes automatizados, use pytest; eles não devem coletar notícias:
+python -m pytest -q
 
-# Iniciar agendador contínuo — 3 horas de intervalo (produção)
-python -m coleta.agendador
+# Operação local de coleta: exige TAN_ENV=development e um SQLite já migrado.
+# A confirmação evita execução acidental; não use este comando como teste.
+python -m coleta.agendador --run-once --confirm-write
 
-# Consultar estatísticas do banco e última execução
+# Consultar estatísticas somente após configurar explicitamente o ambiente e banco:
 python -m coleta.agendador --status
 
-# Rodar testes automatizados (6 testes, critérios de aceite)
-python -m unittest coleta.test_coleta
 ```
+
+Testes usam SQLite temporário. Testes PostgreSQL só são habilitados com
+`TEST_DATABASE_URL` para uma instância local descartável, mais as confirmações
+específicas documentadas em [Guia de desenvolvimento da equipe](docs/guia_desenvolvimento_equipe.md).
+Nunca use `DATABASE_URL` como destino de teste.
 
 ### Estrutura do Módulo
 
@@ -203,19 +209,20 @@ coleta/
 ├── scrapers.py         # Coletores dos 5 portais com RSS + HTML e limpeza trafilatura
 ├── pipeline.py         # Orquestrador do ciclo de coleta com métricas
 ├── agendador.py        # APScheduler (3h), logging rotativo, CLI
-├── test_coleta.py      # 6 testes unitários — todos aprovados ✅
+├── test_coleta.py      # Testes do coletor
 └── README.md           # Documentação do módulo
 
 data/
-└── tan_news.db         # Banco SQLite (criado automaticamente)
+└── tan_news.db         # SQLite local; schema criado por migração explícita
 
 logs/
 └── coleta.log          # Log rotativo (criado automaticamente)
 ```
 
-### Resultados Validados
+### Resultados históricos
 
-Dois ciclos reais executados com sucesso:
+Os resultados abaixo são registros históricos de execução e não são prova de
+validação atual nem parte da CI. A CI não acessa portais nem bancos de dados:
 
 | Rodada | Encontradas | Novas | Ignoradas (Pré-existentes) | Erros | Duração |
 |---|---|---|---|---|---|

@@ -1,8 +1,22 @@
 # Auditoria da migração SQLite → Neon PostgreSQL
 
-## 1. Conclusão executiva
+> **Nota de atualização (2026-11-29):** as contagens, os esquemas e as
+> comparações com Neon abaixo são observações da auditoria read-only original,
+> não uma nova consulta ao banco nesta etapa. **A conclusão abaixo sobre os
+> 500 artigos serem sintéticos foi supersedida pela instrução do responsável:
+> todos devem ser tratados como dados reais e preservados para a migração.**
+> Essa classificação anterior não pode ser usada para excluir ou descartar
+> registros. O estado atual, a simulação read-only e as salvaguardas estão em
+> [finalização da integração](finalizacao_integracao_banco.md). A migração
+> continua sem autorização de escrita e não deve ser executada até aprovação
+> específica. As conclusões e classificações das seções seguintes são o
+> registro da hipótese antiga e não representam a orientação atual do projeto.
 
-**A migração dos 500 artigos do SQLite para o Neon não deve ser executada.**
+## 1. Conclusão executiva da auditoria original (histórica)
+
+**A auditoria original recomendou não executar a migração.** Essa recomendação
+foi baseada na hipótese de que o conjunto era sintético, hipótese que não deve
+ser usada para descartar ou excluir os dados.
 
 O conjunto local não é uma captura comprovada de notícias reais: os 500 URLs
 correspondem ao formato emitido pelo gerador de cenário

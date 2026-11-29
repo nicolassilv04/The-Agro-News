@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 import time
 from datetime import datetime, timezone
@@ -28,6 +29,10 @@ from typing import List, Dict, Any, Optional
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from coleta.db import DatabaseManager
+from coleta.config import (
+    require_production_pipeline_authorization,
+    require_production_read_url,
+)
 from analise.embeddings import (
     gerar_texto_indexavel,
     gerar_embeddings,
@@ -77,6 +82,7 @@ class PipelineML:
         Returns:
             Dict com métricas do ciclo de execução.
         """
+        require_production_pipeline_authorization()
         inicio = time.perf_counter()
         metricas: Dict[str, Any] = {
             "inicio_em": datetime.now(timezone.utc).isoformat(),
@@ -306,12 +312,35 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Limita o número de artigos para análise de sentimento (controla custo da API).",
     )
+    parser.add_argument("--confirm-write", action="store_true")
+    parser.add_argument("--confirm-production-write", action="store_true")
+    parser.add_argument("--confirm-production-read", action="store_true")
     return parser
 
 
 def main() -> None:
     parser = _build_parser()
     args = parser.parse_args()
+
+    write_operation = args.run or args.run_sem_sentimento
+    environment = os.getenv("TAN_ENV")
+    if write_operation:
+        if not args.confirm_write:
+            parser.error("operações de escrita exigem --confirm-write.")
+        if environment == "production":
+            if not args.confirm_production_write:
+                parser.error("production exige --confirm-production-write.")
+            try:
+                require_production_pipeline_authorization()
+            except RuntimeError as exc:
+                parser.error(str(exc))
+    elif environment == "production":
+        if not args.confirm_production_read:
+            parser.error("consultas em production exigem --confirm-production-read.")
+        try:
+            require_production_read_url()
+        except (RuntimeError, ValueError) as exc:
+            parser.error(str(exc))
 
     pipeline = PipelineML()
 

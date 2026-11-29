@@ -111,6 +111,8 @@ def load_migrations() -> tuple[Migration, ...]:
 def _normalize_type(value: Any) -> str:
     name = str(value).upper().replace("CHARACTER VARYING", "VARCHAR")
     name = re.sub(r"\s+", " ", name).strip()
+    if name == "TIMESTAMP" and getattr(value, "timezone", False):
+        return "TIMESTAMPTZ"
     if name in {"TIMESTAMP WITH TIME ZONE", "TIMESTAMP WITH TIMEZONE"}:
         return "TIMESTAMPTZ"
     if name == "DOUBLE":
@@ -125,6 +127,13 @@ def _normalize_default(value: Any) -> Optional[str]:
     normalized = re.sub(r"::(?:text|character varying|integer|bigint)$", "", normalized)
     while normalized.startswith("(") and normalized.endswith(")"):
         normalized = normalized[1:-1].strip()
+    return normalized
+
+
+def _normalize_check(value: str) -> str:
+    normalized = re.sub(r"\s+", "", value).lower()
+    while normalized.startswith("(") and normalized.endswith(")"):
+        normalized = normalized[1:-1]
     return normalized
 
 
@@ -247,9 +256,18 @@ def _table_schema_errors(
     actual_fks = inspector.get_foreign_keys(table_name, schema=schema)
     if actual_fks:
         errors.append(f"{table_name}: chaves estrangeiras inesperadas")
-    actual_checks = inspector.get_check_constraints(table_name, schema=schema)
-    if actual_checks:
-        errors.append(f"{table_name}: CHECK constraints inesperadas")
+    actual_checks = {
+        _normalize_check(str(constraint.get("sqltext") or ""))
+        for constraint in inspector.get_check_constraints(table_name, schema=schema)
+    }
+    expected_checks = {
+        _normalize_check(str(check)) for check in expected.get("checks", ())
+    }
+    if actual_checks != expected_checks:
+        errors.append(
+            f"{table_name}: CHECK constraints {sorted(actual_checks)}, "
+            f"esperadas {sorted(expected_checks)}"
+        )
     return errors
 
 
@@ -490,11 +508,60 @@ class MigrationRunner:
     ) -> list[str]:
         if not rows:
             return []
-        return compare_schema(
+        version = int(rows[-1]["version"])
+        expected_schema = self._schema_for_version(version)
+        errors = compare_schema(
             connection,
             self.backend,
-            self._schema_for_version(int(rows[-1]["version"])),
+            expected_schema,
         )
+        if errors and version <= 2:
+            legacy_errors = self._known_legacy_schema_errors(connection)
+            if not legacy_errors:
+                return []
+        return errors
+
+    def _known_legacy_schema_errors(self, connection: Connection) -> list[str]:
+        """Accept only the pre-versioned SQLite or observed Neon schema."""
+        expected_schema = dict(self.migrations[0].expected_schema)
+        article_schema = dict(expected_schema["artigos"])
+        indexes = dict(article_schema["indexes"])
+        indexes.pop("idx_artigos_criado_em", None)
+        article_schema["indexes"] = indexes
+        expected_schema["artigos"] = article_schema
+        errors = compare_schema(connection, self.backend, expected_schema)
+        if not errors or self.backend != "postgresql":
+            return errors
+
+        neon_schema = {
+            table_name: dict(table_schema)
+            for table_name, table_schema in self.migrations[0].expected_schema.items()
+        }
+        neon_articles = dict(neon_schema["artigos"])
+        neon_articles["columns"] = [
+            dict(column) for column in neon_articles["columns"]
+        ]
+        neon_columns = {
+            column["name"]: column for column in neon_articles["columns"]
+        }
+        neon_columns["corpo_texto"]["nullable"] = True
+        neon_columns["criado_em"]["nullable"] = True
+        neon_columns["criado_em"]["default"] = "CURRENT_TIMESTAMP"
+        neon_columns["processado_status"]["nullable"] = False
+
+        neon_indexes = dict(neon_articles["indexes"])
+        neon_indexes.pop("idx_artigos_processado")
+        neon_indexes.pop("idx_artigos_publicado")
+        neon_indexes.pop("idx_artigos_url")
+        neon_indexes["idx_artigos_processado_status"] = ("processado_status",)
+        neon_indexes["idx_artigos_publicado_em"] = ("publicado_em",)
+        neon_articles["indexes"] = neon_indexes
+        neon_articles["checks"] = (
+            "processado_status = ANY (ARRAY['pendente'::text, "
+            "'processado'::text, 'erro'::text])",
+        )
+        neon_schema["artigos"] = neon_articles
+        return compare_schema(connection, self.backend, neon_schema)
 
     def status(self) -> dict[str, Any]:
         connection = self._read_connection()
@@ -640,13 +707,23 @@ class MigrationRunner:
                 )
                 applied.append(migration.migration_id)
                 applied_ids.add(migration.migration_id)
+
+            rows, errors = self._validate_history(connection)
+            if errors:
+                raise MigrationError("; ".join(errors))
+            if len(rows) != len(self.migrations):
+                raise MigrationError(
+                    "O histórico permaneceu incompleto após aplicar as migrações."
+                )
+            schema_errors = self._check_current_schema(connection, rows)
+            if schema_errors:
+                raise SchemaValidationError("; ".join(schema_errors))
             connection.commit()
         except Exception:
             connection.rollback()
             raise
         finally:
             connection.close()
-        self.check()
         return applied
 
     def baseline(self) -> str:
@@ -674,13 +751,22 @@ class MigrationRunner:
                 self.backend,
                 self.migrations[-1].expected_schema,
             )
+            baseline_migrations = self.migrations
             if schema_errors:
-                raise SchemaValidationError(
-                    "Baseline recusado: " + "; ".join(schema_errors)
-                )
+                if (
+                    len(self.migrations) > 1
+                    and self.migrations[0].version == 1
+                    and self.migrations[1].version == 2
+                    and not self._known_legacy_schema_errors(connection)
+                ):
+                    baseline_migrations = (self.migrations[0],)
+                else:
+                    raise SchemaValidationError(
+                        "Baseline recusado: " + "; ".join(schema_errors)
+                    )
             self._create_history_table(connection)
             applied_at = utc_now()
-            for migration in self.migrations:
+            for migration in baseline_migrations:
                 applied_at_value: Any = (
                     serialize_utc(applied_at)
                     if self.backend == "sqlite"
@@ -705,11 +791,21 @@ class MigrationRunner:
                         migration.checksum,
                     ),
                 )
+
+            rows, errors = self._validate_history(connection)
+            if errors:
+                raise MigrationError("; ".join(errors))
+            if len(rows) != len(baseline_migrations):
+                raise MigrationError(
+                    "O histórico permaneceu incompleto após registrar o baseline."
+                )
+            schema_errors = self._check_current_schema(connection, rows)
+            if schema_errors:
+                raise SchemaValidationError("; ".join(schema_errors))
             connection.commit()
         except Exception:
             connection.rollback()
             raise
         finally:
             connection.close()
-        self.check()
-        return self.migrations[-1].migration_id
+        return baseline_migrations[-1].migration_id

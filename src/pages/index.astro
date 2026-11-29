@@ -40,7 +40,7 @@ const sampleImages = [
 
       <!-- Subscription Box -->
       <div class="subscribe-form-wrapper" id="subscribe">
-        <form class="subscribe-box" onsubmit="event.preventDefault(); alert('Inscrição confirmada com sucesso no the agro news!');">
+        <form class="subscribe-box">
           <div class="subscribe-input-group">
             <div class="subscribe-icon" aria-hidden="true">
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -50,16 +50,20 @@ const sampleImages = [
             </div>
             <input
               type="email"
-              required
+              disabled
               placeholder="coloque seu melhor e-mail"
               class="subscribe-input"
               aria-label="Seu endereço de e-mail"
+              aria-describedby="newsletter-status"
             />
           </div>
-          <button type="submit" class="subscribe-btn">
-            inscreva-se
+          <button type="button" class="subscribe-btn" disabled>
+            cadastro em breve
           </button>
         </form>
+        <p id="newsletter-status" role="status">
+          O cadastro será habilitado após a configuração do serviço de e-mail.
+        </p>
       </div>
 
       <!-- Social Connect Pills -->

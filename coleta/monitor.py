@@ -14,7 +14,11 @@ from typing import Optional
 
 import requests
 
-from coleta.config import PORTAIS_CONFIG
+from coleta.config import (
+    PORTAIS_CONFIG,
+    require_production_pipeline_authorization,
+    require_production_read_url,
+)
 from coleta.db import DatabaseManager
 
 logger = logging.getLogger("coleta.monitor")
@@ -253,6 +257,7 @@ def executar_verificacao_completa(db: Optional[DatabaseManager] = None) -> dict:
         "detalhes": [StatusPortal, ...]
     }
     """
+    require_production_pipeline_authorization()
     if db is None:
         db = DatabaseManager()
 
@@ -337,11 +342,35 @@ def main():
         action="store_true",
         help="Exibe o status atual de todos os portais sem disparar alertas.",
     )
+    parser.add_argument("--confirm-write", action="store_true")
+    parser.add_argument("--confirm-production-write", action="store_true")
+    parser.add_argument("--confirm-production-read", action="store_true")
     args = parser.parse_args()
 
     if not args.verificar and not args.status:
         parser.print_help()
         sys.exit(0)
+    if args.verificar and args.status:
+        parser.error("--verificar e --status não podem ser usados juntos.")
+
+    environment = os.environ.get("TAN_ENV", "").strip().lower()
+    if args.status and environment == "production":
+        if not args.confirm_production_read:
+            parser.error("production exige --confirm-production-read.")
+        try:
+            require_production_read_url()
+        except (RuntimeError, ValueError) as exc:
+            parser.error(str(exc))
+    elif args.verificar:
+        if not args.confirm_write:
+            parser.error("--verificar exige --confirm-write.")
+        if environment == "production":
+            if not args.confirm_production_write:
+                parser.error("production exige --confirm-production-write.")
+            try:
+                require_production_pipeline_authorization()
+            except RuntimeError as exc:
+                parser.error(str(exc))
 
     db = DatabaseManager()
 

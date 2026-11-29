@@ -87,3 +87,20 @@ arquivo SQLite local de desenvolvimento.
 
 Nenhuma migração de dados foi executada. A migração dos 500 artigos do SQLite
 para PostgreSQL permanece fora do escopo desta fase.
+
+## Atualização — correções de segurança e compatibilidade
+
+O runner agora valida histórico e schema final antes de confirmar a transação;
+falhas de validação revertem DDL e histórico. A nova migração
+[`0002_artigos_criado_em_index.py`](../coleta/migrations/versions/0002_artigos_criado_em_index.py)
+preserva o checksum de `0001` e cria o índice sem reescrever a migração
+publicada. O `baseline` aceita somente a variante legada que corresponde ao
+schema conhecido exceto pela ausência desse índice; ela fica registrada em
+versão 1, e `upgrade` aplica a versão 2. Outras divergências continuam
+recusadas.
+
+O scanner de placeholders também cobre o operador JSON `payload ? ?` com chave
+parametrizada. Testes focados verificam essa tradução, o rollback quando há
+view preexistente e a preservação de dados no baseline legado. Esta cobertura
+foi executada somente em SQLite temporário; a validação PostgreSQL continua
+pendente.

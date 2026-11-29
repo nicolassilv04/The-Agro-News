@@ -26,9 +26,10 @@ import time
 import json
 import argparse
 import logging
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import List, Dict, Any, Optional
+from zoneinfo import ZoneInfo
 
 # Ajustar sys.path para importações do projeto
 _RAIZ = Path(__file__).resolve().parents[1]
@@ -39,6 +40,7 @@ from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
 
 from coleta.db import DatabaseManager
+from coleta.config import require_production_pipeline_authorization
 from analise.embeddings import gerar_texto_indexavel, gerar_embeddings, embedding_para_json
 from analise.clusterizador import gerar_resultados_cluster
 from analise.scorer import rankear_clusters
@@ -48,6 +50,18 @@ from Persona.gerar_materia import gerar_materia_para_dados
 
 LOGS_DIR = _RAIZ / "logs"
 logger = logging.getLogger("pipeline_diario")
+EDITORIAL_TIMEZONE = ZoneInfo("America/Sao_Paulo")
+
+
+def _data_edicao(valor: Optional[str] = None) -> date:
+    if not valor:
+        return datetime.now(EDITORIAL_TIMEZONE).date()
+    for formato in ("%Y-%m-%d", "%d/%m/%Y"):
+        try:
+            return datetime.strptime(valor, formato).date()
+        except ValueError:
+            continue
+    raise ValueError("data_edicao_override deve usar YYYY-MM-DD ou DD/MM/YYYY.")
 
 
 def configurar_logging() -> None:
@@ -82,9 +96,11 @@ class PipelineDiarioOrquestrador:
         Executa o pipeline completo matinal:
           Fechamento -> Embeddings -> DBSCAN -> Score -> Top 5 -> LLM/Sentimento/Polymarket -> Salvar no Banco.
         """
+        require_production_pipeline_authorization()
         inicio_tempo = time.perf_counter()
-        data_hoje = data_edicao_override or datetime.now().strftime("%d/%m/%Y")
-        data_iso = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        dia_edicao = _data_edicao(data_edicao_override)
+        data_hoje = dia_edicao.strftime("%d/%m/%Y")
+        data_iso = dia_edicao.isoformat()
 
         logger.info("================================================================")
         logger.info("  PIPELINE DIÁRIO MASTER — THE AGRO NEWS (Edição: %s)", data_hoje)
@@ -104,6 +120,16 @@ class PipelineDiarioOrquestrador:
             "edicao_id": None,
             "status": "aguardando_aprovacao_curador",
         }
+
+        edicao_existente = self.db.obter_edicao_por_data(data_iso)
+        if edicao_existente:
+            metricas["edicao_id"] = edicao_existente["id"]
+            metricas["status"] = "EDICAO_JA_EXISTENTE"
+            logger.warning(
+                "Edição %s já existe; nova geração ignorada para evitar duplicação.",
+                data_iso,
+            )
+            return metricas
 
         # ---------------------------------------------------------------------
         # 1. Fechamento das notícias (Janela das últimas 24h ou pendentes)
@@ -339,7 +365,7 @@ class PipelineDiarioOrquestrador:
                 lead=lead_central,
                 corpo=corpo_central,
                 relacionadas=artigos_relacionados_textos[:5],
-                data=datetime.now().strftime("%d/%m/%Y"),
+                data=datetime.now(EDITORIAL_TIMEZONE).strftime("%d/%m/%Y"),
             )
             persona_auditoria = resultado_persona.get("auditoria", {})
             if persona_auditoria.get("status") == "[APROVADO]":
@@ -460,25 +486,25 @@ class PipelineDiarioOrquestrador:
         }
 
 
-def iniciar_agendador_05h00() -> None:
+def iniciar_agendador_05h30() -> None:
     """
-    Agenda a execução do pipeline mestre para rodar pontualmente às 05h00 da manhã diariamente.
+    Agenda a execução diária usando o fuso editorial de São Paulo.
     """
-    scheduler = BlockingScheduler()
+    scheduler = BlockingScheduler(timezone=EDITORIAL_TIMEZONE)
     orquestrador = PipelineDiarioOrquestrador()
 
-    logger.info("Configurando agendador do Pipeline Diário Master para as 05h00 da manhã...")
+    logger.info("Configurando o Pipeline Diário Master para as 05h30 de America/Sao_Paulo...")
 
     scheduler.add_job(
         func=orquestrador.executar_ciclo,
-        trigger=CronTrigger(hour=5, minute=0),
+        trigger=CronTrigger(hour=5, minute=30, timezone=EDITORIAL_TIMEZONE),
         id="job_pipeline_diario_master",
-        name="Pipeline Diário Master The Agro News (05:00 AM)",
+        name="Pipeline Diário Master The Agro News (05:30 America/Sao_Paulo)",
         replace_existing=True,
         misfire_grace_time=600,
     )
 
-    logger.info("Agendador ativado. O pipeline executará automaticamente todos os dias às 05:00.")
+    logger.info("Agendador ativado para todos os dias às 05:30 de America/Sao_Paulo.")
     logger.info("Pressione Ctrl+C para finalizar o agendador.")
 
     try:
@@ -498,7 +524,7 @@ def main(argv: list[str] | None = None) -> int:
     execution.add_argument(
         "--agendar",
         action="store_true",
-        help="Inicia o agendador APScheduler para rodar pontualmente às 05h00 da manhã.",
+        help="Inicia o agendador para 05h30 de America/Sao_Paulo.",
     )
     execution.add_argument(
         "--benchmark",
@@ -531,7 +557,7 @@ def main(argv: list[str] | None = None) -> int:
     orquestrador = PipelineDiarioOrquestrador()
 
     if args.agendar:
-        iniciar_agendador_05h00()
+        iniciar_agendador_05h30()
     elif args.benchmark:
         print("\n" + "=" * 70)
         print("  BENCHMARK PIPELINE DIÁRIO — META: < 8 MINUTOS PARA 200 MATÉRIAS")

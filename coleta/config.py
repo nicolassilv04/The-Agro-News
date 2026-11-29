@@ -13,7 +13,7 @@ import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping, Optional
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
 
 from dotenv import dotenv_values, load_dotenv
 
@@ -74,6 +74,28 @@ def _postgres_identity(url: str) -> PostgresIdentity:
 
 def _libpq_url(url: str) -> str:
     return url.replace("postgresql+psycopg://", "postgresql://", 1)
+
+
+def _validate_production_target(url: str, environ: Mapping[str, str]) -> str:
+    identity = _postgres_identity(url)
+    expected_host = environ.get("TAN_EXPECTED_PRODUCTION_HOST", "").strip().lower().rstrip(".")
+    expected_database = environ.get("TAN_EXPECTED_PRODUCTION_DATABASE", "").strip()
+    if not expected_host or not expected_database:
+        raise RuntimeError(
+            "Production exige TAN_EXPECTED_PRODUCTION_HOST e "
+            "TAN_EXPECTED_PRODUCTION_DATABASE."
+        )
+    if identity.host != expected_host or identity.database != expected_database:
+        raise ValueError("DATABASE_URL não corresponde ao destino de produção autorizado.")
+
+    parts = urlsplit(url)
+    query = parse_qsl(parts.query, keep_blank_values=True)
+    ssl_modes = [value.lower() for key, value in query if key.lower() == "sslmode"]
+    if not ssl_modes:
+        query.append(("sslmode", "require"))
+    elif any(mode not in {"require", "verify-ca", "verify-full"} for mode in ssl_modes):
+        raise ValueError("Production exige sslmode=require ou validação TLS mais forte.")
+    return urlunsplit(parts._replace(query=urlencode(query)))
 
 
 def _sqlite_path(url: str) -> Path:
@@ -219,9 +241,9 @@ def resolve_database_target(
         raise ValueError("Production exige DATABASE_URL PostgreSQL explícita.")
     if database_url is not None and database_url != configured_url:
         raise ValueError("database_url conflita com DATABASE_URL.")
-    _postgres_identity(configured_url)
+    secured_url = _validate_production_target(configured_url, env)
     return DatabaseTarget(
-        selected_environment, "postgresql", _libpq_url(configured_url)
+        selected_environment, "postgresql", _libpq_url(secured_url)
     )
 
 
@@ -234,6 +256,20 @@ def require_production_read_url() -> str:
             "Autorize a leitura de produção com TAN_ALLOW_PRODUCTION_READS."
         )
     return resolve_database_target().url
+
+
+def require_production_pipeline_authorization() -> None:
+    """Block production pipeline work unless write and pipeline grants are present."""
+    if os.environ.get("TAN_ENV", "").strip().lower() != "production":
+        return
+    if os.environ.get("TAN_ALLOW_PRODUCTION_WRITES") != "CONFIRM_PRODUCTION_WRITES":
+        raise RuntimeError(
+            "Execução de pipeline em production exige TAN_ALLOW_PRODUCTION_WRITES."
+        )
+    if os.environ.get("TAN_ALLOW_PRODUCTION_PIPELINE") != "CONFIRM_PRODUCTION_PIPELINE":
+        raise RuntimeError(
+            "Execução de pipeline em production exige TAN_ALLOW_PRODUCTION_PIPELINE."
+        )
 
 
 # Logs

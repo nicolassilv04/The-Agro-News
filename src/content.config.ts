@@ -1,4 +1,6 @@
-import { defineCollection, z } from 'astro:content';
+import { defineCollection } from 'astro:content';
+import { glob } from 'astro/loaders';
+import { z } from 'astro/zod';
 
 const sourceSchema = z.object({
   name: z.string(),
@@ -25,7 +27,7 @@ const entitiesSchema = z.object({
 });
 
 const newsCollection = defineCollection({
-  type: 'data',
+  loader: glob({ pattern: '**/*.json', base: './src/content/news' }),
   schema: z.object({
     id: z.string(),
     slug: z.string(),
@@ -53,7 +55,7 @@ const newsCollection = defineCollection({
 });
 
 const editionsCollection = defineCollection({
-  type: 'data',
+  loader: glob({ pattern: '**/*.json', base: './src/content/editions' }),
   schema: z.object({
     id: z.string(),
     slug: z.string(),
@@ -67,7 +69,7 @@ const editionsCollection = defineCollection({
 });
 
 const categoriesCollection = defineCollection({
-  type: 'data',
+  loader: glob({ pattern: '**/*.json', base: './src/content/categories' }),
   schema: z.object({
     id: z.string(),
     slug: z.string(),

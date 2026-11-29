@@ -19,10 +19,11 @@ import time
 from dataclasses import dataclass
 from typing import Optional
 
-import google.generativeai as genai
+from google import genai
 from dotenv import load_dotenv
 
-load_dotenv()
+if os.environ.get("TAN_ENV", "").strip().lower() != "test":
+    load_dotenv()
 
 logger = logging.getLogger("analise.sentimento")
 
@@ -30,11 +31,11 @@ logger = logging.getLogger("analise.sentimento")
 # Configuração Gemini
 # ---------------------------------------------------------------------------
 _GEMINI_CONFIGURADO = False
-_MODELO_IA: Optional[genai.GenerativeModel] = None
+_MODELO_IA: Optional[genai.Client] = None
 
 
-def _obter_modelo_ia() -> genai.GenerativeModel:
-    """Inicializa e retorna o modelo Gemini (lazy singleton)."""
+def _obter_modelo_ia() -> genai.Client:
+    """Inicializa e retorna o cliente Gemini (lazy singleton)."""
     global _GEMINI_CONFIGURADO, _MODELO_IA
     if not _GEMINI_CONFIGURADO:
         chave = os.environ.get("GEMINI_API_KEY", "")
@@ -42,12 +43,13 @@ def _obter_modelo_ia() -> genai.GenerativeModel:
             raise EnvironmentError(
                 "GEMINI_API_KEY não definida. Configure o arquivo .env."
             )
-        genai.configure(api_key=chave)
         nome_modelo = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")
-        _MODELO_IA = genai.GenerativeModel(nome_modelo)
+        _MODELO_IA = genai.Client(api_key=chave)
         _GEMINI_CONFIGURADO = True
         logger.info("Modelo Gemini inicializado: %s", nome_modelo)
-    return _MODELO_IA  # type: ignore[return-value]
+    if _MODELO_IA is None:
+        raise RuntimeError("Cliente Gemini não foi inicializado.")
+    return _MODELO_IA
 
 
 # ---------------------------------------------------------------------------
@@ -236,8 +238,13 @@ def classificar_sentimento(
     for tentativa in range(1, max_retentativas + 1):
         try:
             modelo = _obter_modelo_ia()
-            resposta = modelo.generate_content(prompt)
+            resposta = modelo.models.generate_content(
+                model=os.environ.get("GEMINI_MODEL", "gemini-2.5-flash"),
+                contents=prompt,
+            )
             texto_resposta = resposta.text
+            if texto_resposta is None:
+                raise ValueError("Gemini retornou uma resposta sem texto.")
 
             dados = _parsear_resposta_json(texto_resposta)
 

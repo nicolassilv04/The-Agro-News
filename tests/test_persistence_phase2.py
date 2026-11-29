@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from sqlalchemy import create_engine, text
+from sqlalchemy.dialects.postgresql import TIMESTAMP
 from sqlalchemy.exc import IntegrityError
 
 from coleta.db import (
@@ -18,6 +19,8 @@ from coleta.migrations.runner import (
     MigrationRunner,
     MigrationError,
     SchemaValidationError,
+    _table_schema_errors,
+    _normalize_type,
 )
 from coleta.time_utils import (
     as_utc,
@@ -52,6 +55,57 @@ class TemporaryDatabaseCase(unittest.TestCase):
 
 
 class TestVersionedMigrations(TemporaryDatabaseCase):
+    def test_schema_comparison_checks_check_constraints(self):
+        runner = self.create_runner()
+        with runner.engine.begin() as connection:
+            connection.exec_driver_sql(
+                "CREATE TABLE constrained (id INTEGER PRIMARY KEY, "
+                "status TEXT CHECK (status IN ('a', 'b')))"
+            )
+            expected = {
+                "columns": [
+                    {
+                        "name": "id",
+                        "sqlite_type": "INTEGER",
+                        "postgres_type": "BIGINT",
+                        "nullable": False,
+                        "default": None,
+                        "identity": False,
+                    },
+                    {
+                        "name": "status",
+                        "sqlite_type": "TEXT",
+                        "postgres_type": "TEXT",
+                        "nullable": True,
+                        "default": None,
+                        "identity": False,
+                    },
+                ],
+                "primary_key": ("id",),
+                "unique_constraints": (),
+                "indexes": {},
+                "checks": ("status IN ('a', 'b')",),
+            }
+
+            self.assertEqual(
+                _table_schema_errors(connection, "sqlite", "constrained", expected),
+                [],
+            )
+            expected["checks"] = ()
+            self.assertTrue(
+                any(
+                    "CHECK constraints" in error
+                    for error in _table_schema_errors(
+                        connection, "sqlite", "constrained", expected
+                    )
+                )
+            )
+
+    def test_timezone_aware_postgresql_timestamp_type_is_normalized(self):
+        self.assertEqual(_normalize_type(TIMESTAMP(timezone=True)), "TIMESTAMPTZ")
+        self.assertEqual(_normalize_type(TIMESTAMP(timezone=False)), "TIMESTAMP")
+        self.assertEqual(_normalize_type("TIMESTAMP WITH TIME ZONE"), "TIMESTAMPTZ")
+
     def test_initial_migration_does_not_expose_destructive_downgrade(self):
         runner = self.create_runner()
         with runner.engine.connect() as connection:
@@ -60,15 +114,18 @@ class TestVersionedMigrations(TemporaryDatabaseCase):
 
     def test_upgrade_tracks_version_and_is_idempotent(self):
         runner = self.create_runner()
-        self.assertEqual(runner.upgrade(), ["0001_initial_schema"])
+        self.assertEqual(
+            runner.upgrade(),
+            ["0001_initial_schema", "0002_artigos_criado_em_index"],
+        )
         self.assertEqual(runner.upgrade(), [])
         status = runner.check()
-        self.assertEqual(status["current_version"], 1)
+        self.assertEqual(status["current_version"], 2)
         self.assertEqual(status["pending"], [])
         with runner.engine.connect() as connection:
             self.assertEqual(
                 connection.execute(text("SELECT COUNT(*) FROM schema_migrations")).scalar_one(),
-                1,
+                2,
             )
 
     def test_changed_migration_checksum_blocks_schema_use(self):
@@ -112,9 +169,9 @@ class TestVersionedMigrations(TemporaryDatabaseCase):
             )
             connection.execute(text("DROP TABLE schema_migrations"))
 
-        self.assertEqual(runner.baseline(), "0001_initial_schema")
+        self.assertEqual(runner.baseline(), "0002_artigos_criado_em_index")
         status = runner.check()
-        self.assertEqual(status["current_version"], 1)
+        self.assertEqual(status["current_version"], 2)
         with runner.engine.connect() as connection:
             self.assertEqual(
                 connection.execute(
@@ -123,6 +180,73 @@ class TestVersionedMigrations(TemporaryDatabaseCase):
                 ).scalar_one(),
                 1,
             )
+
+    def test_baseline_recognizes_exact_legacy_schema_then_upgrades_index(self):
+        import importlib
+
+        initial_migration = importlib.import_module(
+            "coleta.migrations.versions.0001_initial_schema"
+        )
+        runner = self.create_runner()
+        with runner.engine.begin() as connection:
+            initial_migration.upgrade(connection, "sqlite")
+            connection.exec_driver_sql(
+                """
+                INSERT INTO artigos
+                    (portal_nome, url, titulo, corpo_texto, criado_em)
+                VALUES ('Portal', 'https://example.test/legacy', 'Legacy', 'Body', '2026-01-01T00:00:00Z')
+                """
+            )
+            connection.exec_driver_sql("DROP INDEX idx_artigos_criado_em")
+
+        self.assertEqual(runner.baseline(), "0001_initial_schema")
+        status = runner.status()
+        self.assertEqual(status["current_version"], 1)
+        self.assertEqual(
+            [migration.migration_id for migration in status["pending"]],
+            ["0002_artigos_criado_em_index"],
+        )
+
+        self.assertEqual(
+            runner.upgrade(),
+            ["0002_artigos_criado_em_index"],
+        )
+        with runner.engine.connect() as connection:
+            self.assertEqual(
+                connection.exec_driver_sql(
+                    "SELECT COUNT(*) FROM artigos WHERE url='https://example.test/legacy'"
+                ).scalar_one(),
+                1,
+            )
+            self.assertIn(
+                "idx_artigos_criado_em",
+                {
+                    row[0]
+                    for row in connection.exec_driver_sql(
+                        "SELECT name FROM sqlite_master WHERE type='index'"
+                    ).fetchall()
+                },
+            )
+
+    def test_baseline_rejects_legacy_schema_with_unexpected_view(self):
+        import importlib
+
+        initial_migration = importlib.import_module(
+            "coleta.migrations.versions.0001_initial_schema"
+        )
+        runner = self.create_runner()
+        with runner.engine.begin() as connection:
+            initial_migration.upgrade(connection, "sqlite")
+            connection.exec_driver_sql("DROP INDEX idx_artigos_criado_em")
+            connection.exec_driver_sql(
+                "CREATE VIEW unexpected_view AS SELECT 1 AS value"
+            )
+
+        with self.assertRaisesRegex(SchemaValidationError, "Baseline recusado"):
+            runner.baseline()
+
+        with runner.engine.connect() as connection:
+            self.assertFalse(runner._history_exists(connection))
 
     def test_baseline_refuses_partial_schema_without_creating_history(self):
         with self.db_path.open("wb"):
@@ -174,6 +298,33 @@ class TestVersionedMigrations(TemporaryDatabaseCase):
                 )
             ).scalar_one()
             self.assertEqual(count, 0)
+
+    def test_upgrade_validation_failure_rolls_back_schema_and_history(self):
+        runner = self.create_runner()
+        with runner.engine.begin() as connection:
+            connection.exec_driver_sql(
+                "CREATE VIEW unexpected_view AS SELECT 1 AS value"
+            )
+
+        with self.assertRaisesRegex(SchemaValidationError, "objeto adicional"):
+            runner.upgrade()
+
+        with runner.engine.connect() as connection:
+            self.assertFalse(runner._history_exists(connection))
+            self.assertEqual(
+                connection.exec_driver_sql(
+                    "SELECT COUNT(*) FROM sqlite_master "
+                    "WHERE type='table' AND name='artigos'"
+                ).scalar_one(),
+                0,
+            )
+            self.assertEqual(
+                connection.exec_driver_sql(
+                    "SELECT COUNT(*) FROM sqlite_master "
+                    "WHERE type='view' AND name='unexpected_view'"
+                ).scalar_one(),
+                1,
+            )
 
     def test_validation_does_not_create_schema_or_database_file(self):
         with self.assertRaisesRegex(RuntimeError, "não existe"):
@@ -233,6 +384,19 @@ class TestPostgresAdapterWithoutPostgres(unittest.TestCase):
                 converted, params = cursor._convert_query(query, ())
             self.assertEqual(converted, query)
             self.assertEqual(params, {})
+        finally:
+            engine.dispose()
+
+    def test_postgres_json_key_operator_can_precede_a_positional_parameter(self):
+        engine = create_engine("sqlite:///:memory:")
+        try:
+            with engine.connect() as connection:
+                cursor = PostgresCursorWrapper(connection)
+                converted, params = cursor._convert_query(
+                    "SELECT payload ? ?", ("categoria",)
+                )
+            self.assertEqual(converted, "SELECT payload ? :p0")
+            self.assertEqual(params, {"p0": "categoria"})
         finally:
             engine.dispose()
 

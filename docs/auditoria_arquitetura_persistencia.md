@@ -1,5 +1,20 @@
 # Auditoria da arquitetura de persistência
 
+> **Nota de atualização (2026-11-29):** este arquivo é um snapshot histórico,
+> não uma descrição garantida do estado atual. Desde a auditoria, o código
+> passou a exigir `TAN_ENV`, separou `TEST_DATABASE_URL`, bloqueou DDL no
+> `DatabaseManager`, adotou migrações versionadas e desativou o script
+> incremental antigo. Algumas afirmações deste snapshot sobre `conftest.py`,
+> configuração, proteção de testes e scripts não refletem o código atual.
+> A classificação antiga dos 500 artigos SQLite como sintéticos também foi
+> supersedida pela instrução do responsável: o conjunto deve ser tratado como
+> real e preservado para a migração; não se deve descartar nenhum registro
+> com base naquela classificação. A leitura read-only mais recente encontrou
+> 500 artigos locais e 50 artigos Neon, sem correspondências por URL/hash.
+> O relatório [finalização da integração](finalizacao_integracao_banco.md)
+> registra o estado e os limites mais recentes. Nenhuma escrita ou migração
+> no Neon foi executada.
+
 **Escopo:** auditoria estática da persistência, dos fluxos de escrita, dos testes e da relação com o portal Astro.
 
 **Restrição:** nenhum arquivo preexistente foi alterado; nenhum banco, teste, script, pipeline ou serviço externo foi executado nesta auditoria.

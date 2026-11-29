@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from coleta.config import resolve_database_target
+from coleta.config import require_production_pipeline_authorization
 from coleta.db import DatabaseManager
 from tests.db_support import migrate_sqlite_schema
 
@@ -125,6 +126,41 @@ class TestDatabaseTargetResolution(unittest.TestCase):
                 environ={"TAN_ENV": "production"},
             )
 
+    def test_production_target_is_pinned_and_requires_tls(self):
+        target = resolve_database_target(
+            environment="production",
+            environ={
+                "TAN_ENV": "production",
+                "DATABASE_URL": "postgresql://user:secret@db.example/neon",
+                "TAN_EXPECTED_PRODUCTION_HOST": "db.example",
+                "TAN_EXPECTED_PRODUCTION_DATABASE": "neon",
+            },
+        )
+        self.assertIn("sslmode=require", target.url)
+
+    def test_production_rejects_mismatched_target_and_disabled_tls(self):
+        common = {
+            "TAN_ENV": "production",
+            "TAN_EXPECTED_PRODUCTION_HOST": "db.example",
+            "TAN_EXPECTED_PRODUCTION_DATABASE": "neon",
+        }
+        with self.assertRaisesRegex(ValueError, "não corresponde"):
+            resolve_database_target(
+                environment="production",
+                environ={
+                    **common,
+                    "DATABASE_URL": "postgresql://user@other.example/neon",
+                },
+            )
+        with self.assertRaisesRegex(ValueError, "sslmode"):
+            resolve_database_target(
+                environment="production",
+                environ={
+                    **common,
+                    "DATABASE_URL": "postgresql://user@db.example/neon?sslmode=disable",
+                },
+            )
+
 
 class TestDatabaseManagerProductionSafety(unittest.TestCase):
     def test_production_engine_defaults_to_read_only_without_schema_creation(self):
@@ -134,6 +170,8 @@ class TestDatabaseManagerProductionSafety(unittest.TestCase):
             {
                 "TAN_ENV": "production",
                 "DATABASE_URL": url,
+                "TAN_EXPECTED_PRODUCTION_HOST": "db.example",
+                "TAN_EXPECTED_PRODUCTION_DATABASE": "neon",
                 "TAN_ALLOW_PRODUCTION_READS": "CONFIRM_PRODUCTION_READ_ONLY",
             },
             clear=True,
@@ -152,6 +190,8 @@ class TestDatabaseManagerProductionSafety(unittest.TestCase):
             {
                 "TAN_ENV": "production",
                 "DATABASE_URL": "postgresql://user@db.example/neon",
+                "TAN_EXPECTED_PRODUCTION_HOST": "db.example",
+                "TAN_EXPECTED_PRODUCTION_DATABASE": "neon",
                 "TAN_ALLOW_PRODUCTION_READS": "CONFIRM_PRODUCTION_READ_ONLY",
             },
             clear=True,
@@ -185,6 +225,97 @@ class TestDatabaseManagerProductionSafety(unittest.TestCase):
                 del db
                 del initialized_db
                 gc.collect()
+
+
+class TestProductionPipelineAuthorization(unittest.TestCase):
+    def test_production_pipeline_requires_both_write_and_pipeline_grants(self):
+        with patch.dict(os.environ, {"TAN_ENV": "production"}, clear=True):
+            with self.assertRaisesRegex(RuntimeError, "TAN_ALLOW_PRODUCTION_WRITES"):
+                require_production_pipeline_authorization()
+
+        with patch.dict(
+            os.environ,
+            {
+                "TAN_ENV": "production",
+                "TAN_ALLOW_PRODUCTION_WRITES": "CONFIRM_PRODUCTION_WRITES",
+            },
+            clear=True,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "TAN_ALLOW_PRODUCTION_PIPELINE"):
+                require_production_pipeline_authorization()
+
+        with patch.dict(
+            os.environ,
+            {
+                "TAN_ENV": "production",
+                "TAN_ALLOW_PRODUCTION_WRITES": "CONFIRM_PRODUCTION_WRITES",
+                "TAN_ALLOW_PRODUCTION_PIPELINE": "CONFIRM_PRODUCTION_PIPELINE",
+            },
+            clear=True,
+        ):
+            require_production_pipeline_authorization()
+
+
+class TestEmailProviderSafety(unittest.TestCase):
+    def test_test_environment_forces_simulation_and_does_not_load_dotenv(self):
+        from analise.email_service import EmailService
+
+        with patch.dict(
+            os.environ,
+            {
+                "TAN_ENV": "test",
+                "EMAIL_PROVIDER": "sendgrid",
+                "SENDGRID_API_KEY": "test-only-placeholder",
+            },
+            clear=True,
+        ), patch("analise.email_service.load_dotenv") as load_dotenv, patch(
+            "analise.email_service.requests.post"
+        ) as post:
+            service = EmailService()
+            result = service.enviar_email("subject", "<p>body</p>", ["test@example.invalid"])
+
+        self.assertEqual(service.provider, "simulado")
+        self.assertIsNone(service.sendgrid_api_key)
+        self.assertEqual(result["provedor"], "simulado (dry-run)")
+        load_dotenv.assert_not_called()
+        post.assert_not_called()
+
+    def test_test_environment_rejects_explicit_real_provider(self):
+        from analise.email_service import EmailService
+
+        with patch.dict(os.environ, {"TAN_ENV": "test"}, clear=True), patch(
+            "analise.email_service.load_dotenv"
+        ):
+            with self.assertRaisesRegex(RuntimeError, "só podem usar"):
+                EmailService(provider="resend", resend_api_key="test-only-placeholder")
+
+    def test_production_email_requires_dedicated_grant_before_network_call(self):
+        from analise.email_service import EmailService
+
+        with patch.dict(
+            os.environ,
+            {
+                "TAN_ENV": "production",
+                "EMAIL_PROVIDER": "resend",
+                "RESEND_API_KEY": "test-only-placeholder",
+            },
+            clear=True,
+        ), patch("analise.email_service.load_dotenv"), patch(
+            "analise.email_service.requests.post"
+        ) as post:
+            service = EmailService()
+            with self.assertRaisesRegex(RuntimeError, "TAN_ALLOW_PRODUCTION_EMAILS"):
+                service.enviar_email("subject", "<p>body</p>", ["test@example.invalid"])
+        post.assert_not_called()
+
+    def test_production_does_not_fall_back_to_simulation_without_provider(self):
+        from analise.email_service import EmailService
+
+        with patch.dict(os.environ, {"TAN_ENV": "production"}, clear=True), patch(
+            "analise.email_service.load_dotenv"
+        ):
+            with self.assertRaisesRegex(RuntimeError, "EMAIL_PROVIDER"):
+                EmailService()
 
 
 class TestScriptImportAndAuthorization(unittest.TestCase):
@@ -221,6 +352,13 @@ class TestScriptImportAndAuthorization(unittest.TestCase):
         create_engine.assert_not_called()
         sqlite_connect.assert_not_called()
 
+    def test_migration_dry_run_rejects_execute_before_connecting(self):
+        from scripts.migrar_sqlite_postgres import main
+
+        with patch("psycopg.connect") as connect:
+            self.assertEqual(main(["--dry-run", "--execute"]), 2)
+        connect.assert_not_called()
+
     def test_write_scripts_require_authorization_before_connecting(self):
         cases = (
             ("scripts.aplicar_schema_incremental_neon", []),
@@ -247,6 +385,164 @@ class TestScriptImportAndAuthorization(unittest.TestCase):
         connect.assert_not_called()
         create_engine.assert_not_called()
         manager.assert_not_called()
+
+
+class TestSQLitePostgresMigrationPlan(unittest.TestCase):
+    def setUp(self):
+        from scripts.migrar_sqlite_postgres import (
+            ARTICLE_COLUMNS,
+            DAILY_COLUMNS,
+            EDITION_COLUMNS,
+        )
+
+        self.columns = {
+            "artigos": set(ARTICLE_COLUMNS) | {"id"},
+            "edicoes": set(EDITION_COLUMNS) | {"id"},
+            "edicao_diaria": set(DAILY_COLUMNS) | {"id"},
+        }
+
+    def test_url_normalization_removes_tracking_but_keeps_content_parameters(self):
+        from scripts.migrar_sqlite_postgres import normalizar_url
+
+        actual = normalizar_url(
+            "HTTPS://PORTAL.EXAMPLE:443/noticia/?utm_source=mail&source=wire&b=2&a=1#top"
+        )
+
+        self.assertEqual(
+            actual,
+            "https://portal.example/noticia?a=1&b=2&source=wire",
+        )
+
+    def test_projected_id_ranges_compact_only_consecutive_pairs(self):
+        from scripts.migrar_sqlite_postgres import _intervalo_mapeamentos
+
+        self.assertEqual(
+            _intervalo_mapeamentos({1: 77, 2: 78, 4: 90, 5: 91, 6: None}),
+            ["1-2 -> 77-78", "4-5 -> 90-91"],
+        )
+
+    def test_neon_required_and_check_constraints_block_invalid_source_values(self):
+        from scripts.migrar_sqlite_postgres import construir_plano
+
+        artigo = {
+            "id": 1,
+            "portal_nome": "Portal",
+            "url": "https://portal.example/artigo",
+            "titulo": "Artigo",
+            "corpo_texto": "Texto de notícia suficientemente extenso.",
+            "criado_em": "2026-11-26T05:00:00",
+            "processado_status": "status-invalido",
+        }
+        snapshot = {
+            "columns": self.columns,
+            "column_metadata": {
+                "artigos": {
+                    "processado_status": {"nullable": False},
+                }
+            },
+            "processado_status_allowed": ["pendente", "processado", "erro"],
+            "artigos": [],
+            "edicoes": [],
+            "edicao_diaria": [],
+        }
+
+        plan = construir_plano([artigo], [], [], snapshot)
+
+        self.assertTrue(
+            any("não permitido pelo CHECK" in conflito for conflito in plan["conflitos"])
+        )
+
+    def test_same_date_editions_are_only_deduplicated_when_content_matches(self):
+        from scripts.migrar_sqlite_postgres import construir_plano
+
+        first = {
+            "id": 1,
+            "data_edicao": "2026-11-26",
+            "status": "aprovado",
+            "titulo": "Edição A",
+            "resumo": "Resumo A",
+            "conteudo_json": '{"topicos": 5}',
+            "html_newsletter": "<p>A</p>",
+            "criado_em": "2026-11-26T05:00:00",
+            "atualizado_em": None,
+        }
+        second = {
+            **first,
+            "id": 2,
+            "status": "aguardando_aprovacao_curador",
+            "titulo": "Edição B",
+            "resumo": "Resumo B",
+            "conteudo_json": '{"topicos": 4}',
+        }
+        snapshot = {
+            "columns": self.columns,
+            "artigos": [],
+            "edicoes": [{"id": 9, **{key: value for key, value in first.items() if key != "id"}}],
+            "edicao_diaria": [],
+        }
+
+        plan = construir_plano([], [first, second], [], snapshot)
+
+        self.assertFalse(plan["conflitos"])
+        self.assertEqual(plan["edicoes_existentes"], 1)
+        self.assertEqual(len(plan["edicoes_planejadas"]), 1)
+        self.assertEqual(plan["edicoes_planejadas"][0]["edicao"]["id"], 2)
+
+    def test_normalized_url_maps_article_ids_and_daily_relationships(self):
+        from scripts.migrar_sqlite_postgres import construir_plano
+
+        corpo = "notícia apurada " * 12
+        artigo_sqlite = {
+            "id": 1,
+            "portal_nome": "Portal",
+            "url": "https://portal.example/noticia/?utm_source=boletim",
+            "titulo": "Notícia do agro",
+            "corpo_texto": corpo,
+            "criado_em": "2026-11-26T05:00:00",
+        }
+        artigo_neon = {
+            "id": 51,
+            "portal_nome": "Portal",
+            "url": "https://portal.example/noticia",
+            "titulo": "Notícia do agro",
+            "corpo_texto": corpo,
+            "criado_em": "2026-11-26T05:00:00",
+        }
+        diaria_sqlite = {
+            "id": 1,
+            "data_edicao": "2026-11-26",
+            "posicao": 1,
+            "cluster_id": "cluster-1",
+            "artigo_central_id": 1,
+            "macro_tema": "Mercado",
+            "score": 10.0,
+            "aprovado": 0,
+            "criado_em": "2026-11-26T05:00:00",
+        }
+        diaria_neon = {
+            **diaria_sqlite,
+            "id": 7,
+            "artigo_central_id": 51,
+        }
+        snapshot = {
+            "columns": self.columns,
+            "artigos": [artigo_neon],
+            "edicoes": [],
+            "edicao_diaria": [diaria_neon],
+        }
+
+        plan = construir_plano(
+            [artigo_sqlite],
+            [],
+            [diaria_sqlite],
+            snapshot,
+        )
+
+        self.assertFalse(plan["conflitos"])
+        self.assertEqual(plan["id_map"], {1: 51})
+        self.assertEqual(plan["urls_existentes"], 1)
+        self.assertEqual(plan["diario_existente"], 1)
+        self.assertFalse(plan["diario_planejado"])
 
 
 if __name__ == "__main__":

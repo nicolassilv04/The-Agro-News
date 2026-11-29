@@ -11,14 +11,12 @@ Cobre:
 from __future__ import annotations
 
 import json
-import os
 import shutil
 import sys
 import tempfile
 import unittest
 from datetime import date
 from pathlib import Path
-from types import ModuleType
 from unittest.mock import MagicMock, patch
 
 RAIZ = Path(__file__).resolve().parents[1]
@@ -141,6 +139,30 @@ class TestIntegracaoAstro(unittest.TestCase):
             ValidadorSchemaAstro.validar_news(n_json)
             self.assertIn(n_json["category"], CATEGORIAS_VALIDAS)
             self.assertIn(n_json["nlp"]["sentiment"], {"positive", "negative", "neutral"})
+
+    def test_sentimento_ausente_e_omitido_no_contrato_nlp(self):
+        edicao = {
+            "data_edicao": "2026-11-30",
+            "status": "aprovado",
+            "conteudo_json": {
+                "topicos": [
+                    {
+                        "titulo": "Notícia sem classificação de sentimento",
+                        "resumao": "Resumo editorial de teste.",
+                        "categoria": "Agricultura",
+                    }
+                ]
+            },
+        }
+
+        self.exportador.exportar_edicao(edicao)
+        news_path = self.news_dir / "real-news-2026-11-30-1.json"
+        news = json.loads(news_path.read_text(encoding="utf-8"))
+        self.assertNotIn("sentiment", news["nlp"])
+
+        news["nlp"]["sentiment"] = None
+        with self.assertRaisesRegex(ValueError, "Sentimento inválido"):
+            ValidadorSchemaAstro.validar_news(news)
 
     def test_idempotencia_sem_duplicacao(self):
         """Exportar a mesma edição 2 vezes deve manter exatamente os mesmos arquivos sem duplicatas."""
@@ -274,7 +296,9 @@ class TestSincronizacaoBanco(unittest.TestCase):
             corpo_texto="Corpo teste",
         )
         with self.db.get_connection() as conn:
-            artigo_id = conn.execute("SELECT id FROM artigos LIMIT 1").fetchone()["id"]
+            artigo = conn.execute("SELECT id FROM artigos LIMIT 1").fetchone()
+            assert artigo is not None
+            artigo_id = artigo["id"]
 
         data_ed = "2026-11-29"
         # Inserir edicao_diaria
@@ -303,14 +327,40 @@ class TestSincronizacaoBanco(unittest.TestCase):
 
         # Verificar todos os 3 registros
         ed = self.db.obter_edicao_por_data(data_ed)
+        assert ed is not None
         self.assertEqual(ed["status"], "aprovado_curador")
 
         stories = self.db.obter_edicao_diaria(data_ed)
+        assert stories is not None
         self.assertEqual(stories[0]["aprovado"], 1)
 
         with self.db.get_connection() as conn:
             art = conn.execute("SELECT aprovado_curador FROM artigos WHERE id=?", (artigo_id,)).fetchone()
+            assert art is not None
             self.assertEqual(art["aprovado_curador"], 1)
+
+
+class TestPipelineDiarioGuards(unittest.TestCase):
+    def test_editorial_date_override_accepts_iso_and_brazilian_formats(self):
+        from scripts.pipeline_diario import _data_edicao
+
+        self.assertEqual(_data_edicao("2026-11-29"), date(2026, 11, 29))
+        self.assertEqual(_data_edicao("29/11/2026"), date(2026, 11, 29))
+        with self.assertRaisesRegex(ValueError, "YYYY-MM-DD ou DD/MM/YYYY"):
+            _data_edicao("29-11-2026")
+
+    def test_existing_edition_prevents_duplicate_daily_generation(self):
+        db = MagicMock()
+        db.obter_edicao_por_data.return_value = {"id": 123}
+        with patch("scripts.pipeline_diario.require_production_pipeline_authorization"):
+            result = PipelineDiarioOrquestrador(db=db).executar_ciclo(
+                data_edicao_override="2026-11-29"
+            )
+
+        self.assertEqual(result["status"], "EDICAO_JA_EXISTENTE")
+        self.assertEqual(result["edicao_id"], 123)
+        db.obter_edicao_por_data.assert_called_once_with("2026-11-29")
+        db.obter_artigos_ultimas_24h.assert_not_called()
 
 
 if __name__ == "__main__":
