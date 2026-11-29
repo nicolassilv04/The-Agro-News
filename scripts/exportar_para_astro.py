@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -18,12 +19,9 @@ if str(RAIZ) not in sys.path:
     sys.path.insert(0, str(RAIZ))
 
 from coleta.db import DatabaseManager
+from coleta.config import require_production_read_url
 from analise.exportador_astro import ExportadorAstro
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-)
 logger = logging.getLogger("scripts.exportar_para_astro")
 
 
@@ -83,7 +81,7 @@ def exportar_todas_aprovadas(force: bool = False) -> None:
     print(f"\nConcluído: {total_sucesso}/{len(rows)} edições exportadas.")
 
 
-def main():
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Exporta edições aprovadas do SQLite para o portal Astro (SSG).")
     grupo = parser.add_mutually_exclusive_group(required=True)
     grupo.add_argument(
@@ -101,13 +99,36 @@ def main():
         action="store_true",
         help="Permite exportar ignorando a checagem de status aprovado (somente para testes e preview).",
     )
+    parser.add_argument("--confirm-export", action="store_true")
+    parser.add_argument("--confirm-production-read", action="store_true")
 
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    if not args.confirm_export:
+        print("ERRO: use --confirm-export para autorizar a gravação dos arquivos Astro.")
+        return 2
+    if os.getenv("TAN_ENV") == "production":
+        if not args.confirm_production_read:
+            print("ERRO: production exige --confirm-production-read.")
+            return 2
+        try:
+            require_production_read_url()
+        except (RuntimeError, ValueError) as exc:
+            print(f"ERRO: {exc}")
+            return 2
+    elif os.getenv("TAN_ENV") not in {"development", "test"}:
+        print("ERRO: defina TAN_ENV explicitamente.")
+        return 2
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    )
 
     if args.data:
         exportar_por_data(args.data, force=args.force)
     elif args.todas_aprovadas:
         exportar_todas_aprovadas(force=args.force)
+    return 0
 
 
 if __name__ == "__main__":

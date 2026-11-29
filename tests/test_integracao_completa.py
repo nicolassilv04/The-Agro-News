@@ -39,6 +39,7 @@ from Persona.gerar_materia import (
 )
 from Persona.system_prompt import NewsletterArticle
 from scripts.pipeline_diario import PipelineDiarioOrquestrador
+from tests.db_support import migrate_sqlite_schema
 
 
 class TestIntegracaoAstro(unittest.TestCase):
@@ -250,6 +251,7 @@ class TestSincronizacaoBanco(unittest.TestCase):
         self.tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
         self.tmp.close()
         self.db_path = Path(self.tmp.name)
+        migrate_sqlite_schema(self.db_path)
         self.db = DatabaseManager(db_path=self.db_path)
 
     def tearDown(self):

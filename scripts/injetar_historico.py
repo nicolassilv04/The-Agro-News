@@ -22,9 +22,12 @@ from __future__ import annotations
 import sys
 import random
 import logging
+import argparse
+import os
+import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import List, Dict, Any
+from typing import List, Dict, Any, Optional
 
 # Ajustar sys.path para importações do projeto
 _RAIZ = Path(__file__).resolve().parents[1]
@@ -33,10 +36,6 @@ if str(_RAIZ) not in sys.path:
 
 from coleta.db import DatabaseManager
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-)
 logger = logging.getLogger("scripts.injetar_historico")
 
 PORTAIS = ["Canal Rural", "Notícias Agrícolas", "Agrolink", "TheAgriBiz", "AgFeed"]
@@ -181,7 +180,7 @@ def gerar_materia_historica(
     indice: int,
     data_publicacao: datetime,
     is_dominante: bool,
-    dados_tema: Dict[str, Any] = None,
+    dados_tema: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Gera um artigo consistente e único para compor a massa histórica."""
     portal = random.choice(PORTAIS)
@@ -224,13 +223,26 @@ def gerar_materia_historica(
     }
 
 
-def injetar_500_materias_historicas(total: int = 500, limpar_anteriores: bool = True) -> Dict[str, Any]:
+def injetar_500_materias_historicas(
+    db: DatabaseManager,
+    total: int = 500,
+    limpar_anteriores: bool = False,
+) -> Dict[str, Any]:
     """
     Injeta exatamente 500 matérias históricas no banco de dados SQLite.
     Garante que ~75% das matérias pertençam aos 5 temas dominantes de crise,
     com alta cobertura entre os 5 portais, e ~25% sejam matérias dispersas locais.
     """
-    db = DatabaseManager()
+    if os.getenv("TAN_ENV") not in {"development", "test"}:
+        raise RuntimeError("A injeção sintética é bloqueada fora de development/test.")
+    if os.getenv("TAN_ALLOW_SYNTHETIC_DATA") != "CONFIRM_INJECT_SYNTHETIC_DATA":
+        raise RuntimeError("A injeção exige TAN_ALLOW_SYNTHETIC_DATA autorizado.")
+    if not db.is_sqlite or db.db_path is None:
+        raise ValueError("A injeção sintética é permitida somente em SQLite temporário.")
+    try:
+        db.db_path.resolve().relative_to(Path(tempfile.gettempdir()).resolve())
+    except ValueError as exc:
+        raise ValueError("O banco de injeção deve estar dentro do diretório temporário.") from exc
     logger.info("Iniciando injeção de %d matérias históricas no banco %s...", total, db.db_path)
 
     if limpar_anteriores:
@@ -309,8 +321,39 @@ def injetar_500_materias_historicas(total: int = 500, limpar_anteriores: bool = 
     }
 
 
-if __name__ == "__main__":
-    resultado = injetar_500_materias_historicas(500, limpar_anteriores=True)
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--db-path", type=Path, required=True)
+    parser.add_argument("--total", type=int, default=500)
+    parser.add_argument("--confirm-injection", action="store_true")
+    parser.add_argument("--clean-previous", action="store_true")
+    parser.add_argument("--confirm-clean-previous", action="store_true")
+    args = parser.parse_args(argv)
+    if not args.confirm_injection:
+        print("ERRO: use --confirm-injection para gravar dados sintéticos.")
+        return 2
+    if os.getenv("TAN_ALLOW_SYNTHETIC_DATA") != "CONFIRM_INJECT_SYNTHETIC_DATA":
+        print("ERRO: TAN_ALLOW_SYNTHETIC_DATA não contém a confirmação exigida.")
+        return 2
+    if args.clean_previous and not args.confirm_clean_previous:
+        print("ERRO: --clean-previous exige --confirm-clean-previous.")
+        return 2
+    try:
+        args.db_path.resolve().relative_to(Path(tempfile.gettempdir()).resolve())
+        db = DatabaseManager(db_path=args.db_path)
+        logging.basicConfig(
+            level=logging.INFO,
+            format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+        )
+        resultado = injetar_500_materias_historicas(
+            db=db,
+            total=args.total,
+            limpar_anteriores=args.clean_previous,
+        )
+    except (RuntimeError, ValueError) as exc:
+        print(f"ERRO: {exc}")
+        return 2
+
     print("\n" + "=" * 60)
     print("  RESULTADO DA INJEÇÃO HISTÓRICA — DUPLA A")
     print("=" * 60)
@@ -319,3 +362,8 @@ if __name__ == "__main__":
     print(f"  Por portal          : {resultado['distribuicao_portais']}")
     print(f"  Por categoria       : {resultado['distribuicao_categorias']}")
     print("=" * 60)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

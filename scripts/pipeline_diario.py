@@ -46,19 +46,22 @@ from analise.email_template import renderizar_newsletter_completa_html
 from analise.polymarket import gerar_previsao_polymarket, PolymarketPrevisao
 from Persona.gerar_materia import gerar_materia_para_dados
 
-# Configuração de Logging
 LOGS_DIR = _RAIZ / "logs"
-LOGS_DIR.mkdir(parents=True, exist_ok=True)
-
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-    handlers=[
-        logging.StreamHandler(sys.stdout),
-        logging.FileHandler(str(LOGS_DIR / "pipeline_diario.log"), encoding="utf-8"),
-    ],
-)
 logger = logging.getLogger("pipeline_diario")
+
+
+def configurar_logging() -> None:
+    LOGS_DIR.mkdir(parents=True, exist_ok=True)
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+        handlers=[
+            logging.StreamHandler(sys.stdout),
+            logging.FileHandler(
+                str(LOGS_DIR / "pipeline_diario.log"), encoding="utf-8"
+            ),
+        ],
+    )
 
 
 class PipelineDiarioOrquestrador:
@@ -417,43 +420,17 @@ class PipelineDiarioOrquestrador:
             fechamento = "No campo, informação apurada com antecedência protege a margem da safra."
             texto_formatado = f"**{titulo_final}**\n_{resumao_final}_\n\n**O que aconteceu**\n{o_que_aconteceu}\n\n**O que isso muda pra você**\n{o_que_muda}\n\n**E agora?**\n{e_agora}\n\n{fechamento}"
 
-        # 4. Atualizar no banco SQLite para o artigo central
+        # 4. Atualizar o artigo central usando a camada persistente
         if artigo_central_id:
             try:
-                with self.db.get_connection() as conn:
-                    # Garantir colunas da sprint 4 na tabela artigos
-                    cursor = conn.cursor()
-                    cursor.execute("PRAGMA table_info(artigos);")
-                    cols = {r["name"] for r in cursor.fetchall()}
-                    for col_n, col_t in [
-                        ("texto_final", "TEXT"),
-                        ("polymarket_pergunta", "TEXT"),
-                        ("polymarket_prob_sim", "INTEGER"),
-                        ("polymarket_prob_nao", "INTEGER"),
-                        ("polymarket_gatilho", "TEXT"),
-                    ]:
-                        if col_n not in cols:
-                            cursor.execute(f"ALTER TABLE artigos ADD COLUMN {col_n} {col_t};")
-                    cursor.execute(
-                        """
-                        UPDATE artigos SET
-                            texto_final = ?,
-                            polymarket_pergunta = ?,
-                            polymarket_prob_sim = ?,
-                            polymarket_prob_nao = ?,
-                            polymarket_gatilho = ?
-                        WHERE id = ?;
-                        """,
-                        (
-                            texto_formatado,
-                            poly_pergunta,
-                            poly_prob_sim,
-                            poly_prob_nao,
-                            poly_gatilho,
-                            artigo_central_id,
-                        ),
-                    )
-                    conn.commit()
+                self.db.atualizar_texto_polymarket(
+                    artigo_central_id,
+                    texto_formatado,
+                    poly_pergunta,
+                    poly_prob_sim,
+                    poly_prob_nao,
+                    poly_gatilho,
+                )
             except Exception as exc_db:
                 logger.warning("Falha ao sincronizar artigo_central #%s no banco: %s", artigo_central_id, exc_db)
 
@@ -510,24 +487,46 @@ def iniciar_agendador_05h00() -> None:
         logger.info("Agendador do pipeline diário encerrado.")
 
 
-def main():
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Pipeline Diário Master — The Agro News (Sprint 4)")
-    parser.add_argument(
+    execution = parser.add_mutually_exclusive_group(required=True)
+    execution.add_argument(
         "--run",
         action="store_true",
         help="Executa o pipeline mestre imediatamente para a data atual.",
     )
-    parser.add_argument(
+    execution.add_argument(
         "--agendar",
         action="store_true",
         help="Inicia o agendador APScheduler para rodar pontualmente às 05h00 da manhã.",
     )
-    parser.add_argument(
+    execution.add_argument(
         "--benchmark",
         action="store_true",
         help="Executa teste de benchmark com 200 matérias validando a meta de < 8 minutos (Aceite 3).",
     )
-    args = parser.parse_args()
+    parser.add_argument("--confirm-write", action="store_true")
+    parser.add_argument("--confirm-production-write", action="store_true")
+    args = parser.parse_args(argv)
+    if not args.confirm_write:
+        print("ERRO: execução exige --confirm-write.")
+        return 2
+    environment = os.getenv("TAN_ENV")
+    if environment == "production":
+        if not args.confirm_production_write:
+            print("ERRO: production exige --confirm-production-write.")
+            return 2
+        if os.getenv("TAN_ALLOW_PRODUCTION_PIPELINE") != "CONFIRM_PRODUCTION_PIPELINE":
+            print("ERRO: TAN_ALLOW_PRODUCTION_PIPELINE não contém a confirmação exigida.")
+            return 2
+        if os.getenv("TAN_ALLOW_PRODUCTION_WRITES") != "CONFIRM_PRODUCTION_WRITES":
+            print("ERRO: TAN_ALLOW_PRODUCTION_WRITES não contém a confirmação exigida.")
+            return 2
+    elif environment != "development":
+        print("ERRO: o pipeline exige TAN_ENV=development ou production explícito.")
+        return 2
+
+    configurar_logging()
 
     orquestrador = PipelineDiarioOrquestrador()
 
@@ -546,9 +545,9 @@ def main():
         print(f"[BENCHMARK] Status no Banco : {res['status']} (Edição #{res['edicao_id']})")
         print("=" * 70)
     else:
-        # Default: executa o ciclo
         orquestrador.executar_ciclo()
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

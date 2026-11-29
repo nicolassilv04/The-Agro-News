@@ -18,15 +18,11 @@ from dotenv import load_dotenv
 
 from analise.email_template import renderizar_newsletter_completa_html
 
-# Carregar variáveis de ambiente (.env)
-load_dotenv()
-
 logger = logging.getLogger("analise.email_service")
 
 # Diretório para exportação de prévias locais
 BASE_DIR = Path(__file__).resolve().parents[1]
 LOGS_DIR = BASE_DIR / "logs"
-LOGS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 class EmailService:
@@ -44,6 +40,7 @@ class EmailService:
         resend_api_key: Optional[str] = None,
         sendgrid_api_key: Optional[str] = None,
     ):
+        load_dotenv(BASE_DIR / ".env", override=False)
         self.resend_api_key = resend_api_key or os.getenv("RESEND_API_KEY")
         self.sendgrid_api_key = sendgrid_api_key or os.getenv("SENDGRID_API_KEY")
 
@@ -221,6 +218,7 @@ class EmailService:
         Salva a edição renderizada em `logs/newsletter_preview.html`.
         """
         preview_file = LOGS_DIR / "newsletter_preview.html"
+        LOGS_DIR.mkdir(parents=True, exist_ok=True)
         preview_file.write_text(html_content, encoding="utf-8")
 
         mock_id = f"sim-{datetime.now().strftime('%Y%m%d%H%M%S')}"

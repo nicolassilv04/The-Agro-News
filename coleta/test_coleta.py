@@ -24,6 +24,7 @@ from coleta.db import DatabaseManager
 from coleta.scrapers import ArticleCandidate, ScrapedArticle, AgroScraper
 from coleta.pipeline import PipelineColeta
 from coleta.agendador import AgendadorColeta, configurar_logging
+from tests.db_support import migrate_sqlite_schema
 
 
 class TestColetaAgendador(unittest.TestCase):
@@ -32,6 +33,7 @@ class TestColetaAgendador(unittest.TestCase):
         # Cria diretório temporário para banco e logs isolados
         self.temp_dir = tempfile.mkdtemp()
         self.db_path = Path(self.temp_dir) / "test_tan.db"
+        migrate_sqlite_schema(self.db_path)
         self.db = DatabaseManager(db_path=self.db_path)
 
     def tearDown(self):

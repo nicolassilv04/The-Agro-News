@@ -5,6 +5,8 @@ The Agro News — AgroSentimento News.
 
 import re
 import unittest
+import tempfile
+import shutil
 from pathlib import Path
 
 from analise.email_template import (
@@ -17,6 +19,7 @@ from analise.email_template import (
 )
 from analise.email_service import EmailService, enviar_edicao_teste
 from coleta.db import DatabaseManager
+from tests.db_support import migrate_sqlite_schema
 
 
 class TestSprint4Aceite1(unittest.TestCase):
@@ -116,8 +119,17 @@ class TestSprint4BancoEDiario(unittest.TestCase):
       - Tabela de edições e status 'aguardando_aprovacao_curador'.
     """
 
+    def setUp(self):
+        self.temp_dir = tempfile.mkdtemp()
+        db_path = Path(self.temp_dir) / "test_sprint4.db"
+        migrate_sqlite_schema(db_path)
+        self.db = DatabaseManager(db_path=db_path)
+
+    def tearDown(self):
+        shutil.rmtree(self.temp_dir, ignore_errors=True)
+
     def test_persistencia_edicao_banco(self):
-        db = DatabaseManager()
+        db = self.db
         edicao_id = db.salvar_edicao(
             data_edicao="2026-11-26",
             conteudo_json={"teste": True, "topicos": 5},

@@ -11,7 +11,7 @@ Atividades validadas:
   - Soma das odds SIM/NÃO = 100% com gatilho claro <= 7 dias.
   [Geral / Squad]
   - Pelo menos 4 das 5 notícias selecionadas pertencem aos temas dominantes.
-  - Disparo de teste para a caixa postal de todos os membros da equipe.
+  - E-mail de teste opcional, desabilitado por padrão.
 """
 
 from __future__ import annotations
@@ -19,35 +19,28 @@ from __future__ import annotations
 import os
 import sys
 import time
-import json
 import logging
+import argparse
+import tempfile
 from pathlib import Path
-from typing import List, Dict, Any, Tuple
+from typing import List, Dict, Any
 
 # Ajustar sys.path
 _RAIZ = Path(__file__).resolve().parents[1]
 if str(_RAIZ) not in sys.path:
     sys.path.insert(0, str(_RAIZ))
 
-import psutil
-import numpy as np
-
 from coleta.db import DatabaseManager
 from analise.embeddings import gerar_texto_indexavel, gerar_embeddings, embedding_para_json
 from analise.clusterizador import gerar_resultados_cluster
 from analise.scorer import rankear_clusters
-from analise.email_service import EmailService, enviar_edicao_teste
-from analise.email_template import renderizar_newsletter_completa_html
-
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
-)
 logger = logging.getLogger("scripts.validacao_carga_nlp")
 
 
 def obter_consumo_ram_mb() -> float:
     """Retorna o consumo de memória física (RSS) do processo atual em MB."""
+    import psutil
+
     processo = psutil.Process(os.getpid())
     return processo.memory_info().rss / (1024 * 1024)
 
@@ -132,7 +125,12 @@ PREVISOES_POLYMARKET_HISTORICAS = {
 }
 
 
-def executar_validacao_completa() -> Dict[str, Any]:
+def executar_validacao_completa(
+    db: DatabaseManager,
+    *,
+    persistir: bool = False,
+    enviar_email: bool = False,
+) -> Dict[str, Any]:
     """
     Executa a validação analítica completa exigida no Aceite 2:
       1. Medição de RAM antes e durante o cálculo matricial DBSCAN (Zero OOM).
@@ -141,9 +139,18 @@ def executar_validacao_completa() -> Dict[str, Any]:
       4. Verificação de coerência do Termômetro e das Odds Polymarket (SIM+NÃO=100%).
       5. Disparo de teste para as caixas postais da equipe.
     """
-    t_inicio = time.perf_counter()
-    db = DatabaseManager()
+    if not db.is_sqlite or db.db_path is None:
+        raise ValueError("A validação de carga só aceita SQLite temporário.")
+    try:
+        db.db_path.resolve().relative_to(Path(tempfile.gettempdir()).resolve())
+    except ValueError as exc:
+        raise ValueError("O banco de validação deve estar no diretório temporário.") from exc
+    if persistir and os.getenv("TAN_ALLOW_NLP_PERSIST") != "CONFIRM_NLP_PERSISTENCE":
+        raise RuntimeError("Persistência exige TAN_ALLOW_NLP_PERSIST autorizado.")
+    if enviar_email and os.getenv("TAN_ALLOW_EMAIL_TEST") != "CONFIRM_EMAIL_TEST":
+        raise RuntimeError("E-mail exige TAN_ALLOW_EMAIL_TEST autorizado.")
 
+    t_inicio = time.perf_counter()
     logger.info("=== VALIDAÇÃO DE CARGA E NLP HISTÓRICO — INÍCIO ===")
 
     # 1. Medição de Memória RAM Baseline
@@ -204,7 +211,8 @@ def executar_validacao_completa() -> Dict[str, Any]:
         }
         for pos, r in enumerate(resultados_cluster)
     ]
-    db.atualizar_cluster_e_embedding_lote(registros_lote)
+    if persistir:
+        db.atualizar_cluster_e_embedding_lote(registros_lote)
 
     # 4. Score e Ranking dos Clusters
     for pos, art in enumerate(artigos):
@@ -348,13 +356,25 @@ def executar_validacao_completa() -> Dict[str, Any]:
     }
 
     # 10. Disparo de teste para as caixas postais da equipe (Aceite 2)
-    logger.info("Executando disparo de teste para a equipe (Duplas A, B, C)...")
-    resultado_disparo = enviar_edicao_teste(edicao_data=edicao_data)
+    resultado_disparo = {
+        "sucesso": None,
+        "provedor": "não enviado",
+        "destinatarios": [],
+    }
+    if enviar_email:
+        from analise.email_service import enviar_edicao_teste
+
+        logger.info("Executando disparo de teste explicitamente autorizado...")
+        resultado_disparo = enviar_edicao_teste(edicao_data=edicao_data)
 
     duracao_total = round(time.perf_counter() - t_inicio, 2)
 
     relatorio_auditoria = {
-        "status": "APROVADO" if (passou_aceite_temas and todas_odds_100 and resultado_disparo["sucesso"]) else "REPROVADO",
+        "status": "APROVADO" if (
+            passou_aceite_temas
+            and todas_odds_100
+            and (not enviar_email or resultado_disparo["sucesso"])
+        ) else "REPROVADO",
         "duracao_total_s": duracao_total,
         "telemetria_ram": {
             "ram_inicial_mb": round(ram_inicial_mb, 2),
@@ -378,15 +398,54 @@ def executar_validacao_completa() -> Dict[str, Any]:
             "provedor": resultado_disparo["provedor"],
             "destinatarios": resultado_disparo["destinatarios"],
             "preview_path": resultado_disparo.get("preview_path"),
-            "aprovado": resultado_disparo["sucesso"],
+            "aprovado": resultado_disparo["sucesso"] if enviar_email else None,
         },
     }
 
     return relatorio_auditoria
 
 
-if __name__ == "__main__":
-    resultado = executar_validacao_completa()
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--db-path", type=Path, required=True)
+    parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--confirm-write", action="store_true")
+    parser.add_argument("--send-email", action="store_true")
+    parser.add_argument("--confirm-email", action="store_true")
+    args = parser.parse_args(argv)
+    if args.apply and not args.confirm_write:
+        print("ERRO: --apply exige --confirm-write.")
+        return 2
+    if args.apply and os.getenv("TAN_ALLOW_NLP_PERSIST") != "CONFIRM_NLP_PERSISTENCE":
+        print("ERRO: TAN_ALLOW_NLP_PERSIST não contém a confirmação exigida.")
+        return 2
+    if args.send_email:
+        if not args.confirm_email:
+            print("ERRO: --send-email exige --confirm-email.")
+            return 2
+        if os.getenv("TAN_ALLOW_EMAIL_TEST") != "CONFIRM_EMAIL_TEST":
+            print("ERRO: TAN_ALLOW_EMAIL_TEST não contém a confirmação exigida.")
+            return 2
+    try:
+        args.db_path.resolve().relative_to(Path(tempfile.gettempdir()).resolve())
+        db = DatabaseManager(
+            db_path=args.db_path,
+            initialize=False,
+            read_only=not args.apply,
+        )
+    except (RuntimeError, ValueError) as exc:
+        print(f"ERRO: {exc}")
+        return 2
+
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
+    )
+    resultado = executar_validacao_completa(
+        db,
+        persistir=args.apply,
+        enviar_email=args.send_email,
+    )
     print("\n" + "=" * 70)
     print("  RELATÓRIO DE AUDITORIA E VALIDAÇÃO DE CARGA — SPRINT 4 (ACEITE 2)")
     print("=" * 70)
@@ -396,8 +455,15 @@ if __name__ == "__main__":
     print(f"  Zero Out of Memory (OOM)   : {resultado['telemetria_ram']['zero_oom']} [OK]")
     print(f"  Temas Dominantes no Top 5  : {resultado['criterio_temas_dominantes']['total_obtido']}/5 (Meta: >= 4) [OK]")
     print(f"  Odds Polymarket (100% SIM+NÃO): {resultado['criterio_polymarket']['todas_somas_100']} [OK]")
-    print(f"  Disparo de Teste (Equipe)  : Sucesso via {resultado['disparo_teste']['provedor']} [OK]")
-    print(f"  Destinatários              : {', '.join(resultado['disparo_teste']['destinatarios'])}")
+    print(
+        "  E-mail enviado             : "
+        f"{resultado['disparo_teste']['sucesso'] if args.send_email else 'não solicitado'}"
+    )
     if resultado['disparo_teste'].get('preview_path'):
         print(f"  Arquivo HTML gerado        : {resultado['disparo_teste']['preview_path']}")
     print("=" * 70)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -40,6 +40,7 @@ if "requests" not in sys.modules:
         sys.modules["requests"] = _req_mod
 
 from coleta.db import DatabaseManager
+from tests.db_support import migrate_sqlite_schema
 from analise.polymarket import PolymarketPrevisao, NoticiaAnaliseSchema, gerar_previsao_polymarket
 from analise.scorer import ClusterRanking, rankear_clusters
 from analise.seletor import (
@@ -68,6 +69,7 @@ class _TempDbMixin:
         tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
         tmp.close()
         db_path = Path(tmp.name)
+        migrate_sqlite_schema(db_path)
         db = DatabaseManager(db_path=db_path)
         return db, db_path
 
@@ -343,40 +345,20 @@ class TestTarefa1CuradorPersistencias(unittest.TestCase, _TempDbMixin):
             with db.get_connection() as conn:
                 artigo_id = conn.execute("SELECT id FROM artigos LIMIT 1").fetchone()["id"]
 
-            # Mock mínimo do módulo streamlit para importar curador_app sem instalar streamlit
-            fake_st = ModuleType("streamlit")
-            fake_st.error = MagicMock()
-            with patch.dict(sys.modules, {"streamlit": fake_st}):
-                import importlib
-                # Evitar execução da UI top-level se importado diretamente: testamos DB + migração
-                import sqlite3
-                with sqlite3.connect(db_path) as con:
-                    # Adicionar colunas caso ainda não existam no schema
-                    cur = con.execute("PRAGMA table_info(artigos)")
-                    cols_existentes = {r[1] for r in cur.fetchall()}
-                    for col_n, col_t in [
-                        ("texto_final", "TEXT"),
-                        ("polymarket_pergunta", "TEXT"),
-                        ("polymarket_prob_sim", "INTEGER"),
-                        ("polymarket_prob_nao", "INTEGER"),
-                        ("polymarket_gatilho", "TEXT"),
-                        ("aprovado_curador", "INTEGER DEFAULT 0"),
-                    ]:
-                        if col_n not in cols_existentes:
-                            con.execute(f"ALTER TABLE artigos ADD COLUMN {col_n} {col_t}")
-                    con.execute("UPDATE artigos SET texto_final=? WHERE id=?", ("Texto editado pelo curador", artigo_id))
-                    con.execute(
-                        "UPDATE artigos SET polymarket_pergunta=?, polymarket_prob_sim=?, polymarket_prob_nao=?, polymarket_gatilho=? WHERE id=?",
-                        ("Pergunta editada?", 70, 30, "Sexta-feira", artigo_id),
-                    )
-                    con.execute("UPDATE artigos SET aprovado_curador=1 WHERE id=?", (artigo_id,))
-                    con.commit()
-
-                    con.row_factory = sqlite3.Row
-                    row = con.execute("SELECT * FROM artigos WHERE id=?", (artigo_id,)).fetchone()
-                    self.assertEqual(row["texto_final"], "Texto editado pelo curador")
-                    self.assertEqual(row["polymarket_prob_sim"] + row["polymarket_prob_nao"], 100)
-                    self.assertEqual(row["aprovado_curador"], 1)
+            db.salvar_texto_final(artigo_id, "Texto editado pelo curador")
+            db.salvar_campos_polymarket(
+                artigo_id, "Pergunta editada?", 70, 30, "Sexta-feira"
+            )
+            db.aprovar_artigos([artigo_id])
+            with db.get_connection() as conn:
+                row = conn.execute(
+                    "SELECT * FROM artigos WHERE id = ?", (artigo_id,)
+                ).fetchone()
+                self.assertEqual(row["texto_final"], "Texto editado pelo curador")
+                self.assertEqual(
+                    row["polymarket_prob_sim"] + row["polymarket_prob_nao"], 100
+                )
+                self.assertEqual(row["aprovado_curador"], 1)
         finally:
             self._remover_db_temp(db_path)
 

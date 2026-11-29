@@ -16,6 +16,11 @@ __pycache__/
 
 # Banco SQLite local (gerado em tempo de execução)
 data/tan_news.db
+data/*.db-wal
+data/*.db-shm
 
 # Arquivos temporários de extração
-archives/extracted_prd.txt
+archives/extracted_prd.txt
+
+# Backups locais com dados potencialmente sensíveis
+backups/

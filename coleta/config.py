@@ -9,20 +9,232 @@ Atualizado com catálogo expandido para ~50 fontes segmentadas por verticais:
 """
 
 import os
+import tempfile
+from dataclasses import dataclass
 from pathlib import Path
+from typing import Mapping, Optional
+from urllib.parse import unquote, urlsplit
+
+from dotenv import dotenv_values, load_dotenv
 
 # Diretórios base
 BASE_DIR = Path(__file__).resolve().parents[1]
 DATA_DIR = BASE_DIR / "data"
 LOGS_DIR = BASE_DIR / "logs"
 
-DATA_DIR.mkdir(parents=True, exist_ok=True)
-LOGS_DIR.mkdir(parents=True, exist_ok=True)
-
-# Banco de dados
-# Permite PostgreSQL via DATABASE_URL ou SQLite local por padrão
-DATABASE_URL = os.environ.get("DATABASE_URL", f"sqlite:///{DATA_DIR / 'tan_news.db'}")
 SQLITE_DB_PATH = DATA_DIR / "tan_news.db"
+
+# Em testes, não carregamos .env no processo. Os valores de produção ainda são
+# lidos sem exposição para impedir que TEST_DATABASE_URL aponte para o mesmo banco.
+if os.environ.get("TAN_ENV", "").strip().lower() != "test":
+    load_dotenv(BASE_DIR / ".env", override=False)
+
+TAN_ENV = os.environ.get("TAN_ENV", "").strip().lower()
+if TAN_ENV not in {"development", "test", "production"}:
+    raise RuntimeError(
+        "Defina TAN_ENV explicitamente como development, test ou production."
+    )
+
+if os.environ.get("TAN_TEST_MODE") == "1" and TAN_ENV != "test":
+    raise RuntimeError("TAN_TEST_MODE exige TAN_ENV=test.")
+
+# Mantida para compatibilidade de leitura; a escolha do backend é feita pelo resolver.
+DATABASE_URL = os.environ.get("DATABASE_URL")
+
+
+@dataclass(frozen=True)
+class PostgresIdentity:
+    host: str
+    port: int
+    database: str
+    username: str
+
+
+@dataclass(frozen=True)
+class DatabaseTarget:
+    environment: str
+    backend: str
+    url: str
+    sqlite_path: Optional[Path] = None
+
+
+def _postgres_identity(url: str) -> PostgresIdentity:
+    parsed = urlsplit(url.replace("postgresql+psycopg://", "postgresql://", 1))
+    if parsed.scheme not in {"postgres", "postgresql"}:
+        raise ValueError("A URL informada não é PostgreSQL.")
+    if not parsed.hostname or not parsed.path.strip("/") or not parsed.username:
+        raise ValueError("A URL PostgreSQL precisa informar host, banco e usuário.")
+    return PostgresIdentity(
+        host=parsed.hostname.lower().rstrip("."),
+        port=parsed.port or 5432,
+        database=unquote(parsed.path.strip("/")),
+        username=unquote(parsed.username),
+    )
+
+
+def _libpq_url(url: str) -> str:
+    return url.replace("postgresql+psycopg://", "postgresql://", 1)
+
+
+def _sqlite_path(url: str) -> Path:
+    if not url.startswith("sqlite:///") or url == "sqlite:///:memory:":
+        raise ValueError("A configuração de desenvolvimento aceita somente SQLite em arquivo.")
+    raw_path = url[len("sqlite:///"):]
+    path = Path(raw_path).expanduser()
+    if not path.is_absolute():
+        path = BASE_DIR / path
+    return path.resolve()
+
+
+def _production_urls(environ: Mapping[str, str]) -> list[str]:
+    candidates = [
+        environ.get("DATABASE_URL", ""),
+        environ.get("NEON_DATABASE_URL", ""),
+    ]
+    dotenv = dotenv_values(BASE_DIR / ".env")
+    candidates.extend([
+        str(dotenv.get("DATABASE_URL") or ""),
+        str(dotenv.get("NEON_DATABASE_URL") or ""),
+    ])
+    return [candidate for candidate in candidates if candidate.startswith(("postgres://", "postgresql://", "postgresql+psycopg://"))]
+
+
+def _validate_test_database(url: str, environ: Mapping[str, str]) -> None:
+    if not url.startswith(("postgres://", "postgresql://", "postgresql+psycopg://")):
+        raise ValueError("TEST_DATABASE_URL precisa apontar para PostgreSQL.")
+    identity = _postgres_identity(url)
+    if identity.host not in {"localhost", "127.0.0.1", "::1"}:
+        raise ValueError("TEST_DATABASE_URL deve usar um servidor PostgreSQL local.")
+    expected_host = environ.get("TAN_TEST_DATABASE_HOST", "").strip().lower()
+    if not expected_host or expected_host != identity.host:
+        raise ValueError(
+            "Confirme o host local do banco de teste em TAN_TEST_DATABASE_HOST."
+        )
+    for production_url in _production_urls(environ):
+        production = _postgres_identity(production_url)
+        if identity == production or (
+            identity.database == production.database
+            and identity.username == production.username
+        ):
+            raise ValueError(
+                "TEST_DATABASE_URL corresponde à identidade do banco de produção."
+            )
+    confirmation = environ.get("TAN_ALLOW_TEST_DATABASE", "")
+    if confirmation != "CONFIRM_DISPOSABLE_TEST_DATABASE":
+        raise ValueError(
+            "Autorize o banco PostgreSQL descartável com TAN_ALLOW_TEST_DATABASE."
+        )
+
+
+def resolve_database_target(
+    db_path: Optional[Path] = None,
+    database_url: Optional[str] = None,
+    *,
+    environment: Optional[str] = None,
+    environ: Optional[Mapping[str, str]] = None,
+) -> DatabaseTarget:
+    """Resolve um único destino de banco sem fallback entre ambientes."""
+    env = os.environ if environ is None else environ
+    selected_environment = (environment or env.get("TAN_ENV", "")).strip().lower()
+    if selected_environment not in {"development", "test", "production"}:
+        raise RuntimeError("TAN_ENV deve ser development, test ou production.")
+    if env.get("TAN_TEST_MODE") == "1" and selected_environment != "test":
+        raise RuntimeError("TAN_TEST_MODE exige TAN_ENV=test.")
+    if db_path is not None and database_url is not None:
+        raise ValueError("Informe db_path ou database_url, nunca ambos.")
+
+    if selected_environment == "test":
+        if database_url is not None:
+            configured_test_url = env.get("TEST_DATABASE_URL")
+            if not configured_test_url or database_url != configured_test_url:
+                raise ValueError(
+                    "Testes PostgreSQL só podem usar TEST_DATABASE_URL explicitamente."
+                )
+            _validate_test_database(database_url, env)
+            return DatabaseTarget(
+                selected_environment, "postgresql", _libpq_url(database_url)
+            )
+        if db_path is None:
+            raise ValueError(
+                "Testes devem fornecer db_path temporário ou TEST_DATABASE_URL."
+            )
+        path = Path(db_path).expanduser().resolve()
+        try:
+            path.relative_to(Path(tempfile.gettempdir()).resolve())
+        except ValueError as exc:
+            raise ValueError(
+                "db_path de teste deve ficar dentro do diretório temporário."
+            ) from exc
+        return DatabaseTarget(
+            selected_environment, "sqlite", f"sqlite:///{path}", path
+        )
+
+    if selected_environment == "development":
+        if env.get("NEON_DATABASE_URL"):
+            raise ValueError(
+                "NEON_DATABASE_URL não pode ser usado em development; use SQLite local."
+            )
+        if env.get("TEST_DATABASE_URL"):
+            raise ValueError(
+                "TEST_DATABASE_URL não pode ser usado fora de TAN_ENV=test."
+            )
+        configured_url = env.get("DATABASE_URL")
+        configured_path = env.get("DB_PATH")
+        if configured_url and configured_url.startswith(("postgres://", "postgresql://", "postgresql+psycopg://")):
+            raise ValueError(
+                "DATABASE_URL PostgreSQL bloqueada em development; use TAN_ENV=production."
+            )
+        if db_path is not None:
+            path = Path(db_path).expanduser().resolve()
+            if configured_path and Path(configured_path).expanduser().resolve() != path:
+                raise ValueError("db_path conflita com DB_PATH.")
+            if configured_url and _sqlite_path(configured_url) != path:
+                raise ValueError("db_path conflita com DATABASE_URL.")
+        elif database_url is not None:
+            if configured_url and configured_url != database_url:
+                raise ValueError("database_url conflita com DATABASE_URL.")
+            path = _sqlite_path(database_url)
+            if configured_path and Path(configured_path).expanduser().resolve() != path:
+                raise ValueError("database_url conflita com DB_PATH.")
+        elif configured_path:
+            if configured_url:
+                raise ValueError("Defina somente uma entre DB_PATH e DATABASE_URL.")
+            path = Path(configured_path).expanduser().resolve()
+        elif configured_url:
+            path = _sqlite_path(configured_url)
+        else:
+            path = SQLITE_DB_PATH.resolve()
+        return DatabaseTarget(selected_environment, "sqlite", f"sqlite:///{path}", path)
+
+    if db_path is not None:
+        raise ValueError("db_path não pode selecionar o banco em production.")
+    if env.get("DB_PATH") or env.get("TEST_DATABASE_URL") or env.get("NEON_DATABASE_URL"):
+        raise ValueError(
+            "Em production, use somente DATABASE_URL; DB_PATH e URLs auxiliares são proibidas."
+        )
+    configured_url = env.get("DATABASE_URL")
+    if not configured_url or not configured_url.startswith(
+        ("postgres://", "postgresql://", "postgresql+psycopg://")
+    ):
+        raise ValueError("Production exige DATABASE_URL PostgreSQL explícita.")
+    if database_url is not None and database_url != configured_url:
+        raise ValueError("database_url conflita com DATABASE_URL.")
+    _postgres_identity(configured_url)
+    return DatabaseTarget(
+        selected_environment, "postgresql", _libpq_url(configured_url)
+    )
+
+
+def require_production_read_url() -> str:
+    """Return production PostgreSQL URL only after an explicit read-only authorization."""
+    if os.environ.get("TAN_ENV", "").strip().lower() != "production":
+        raise RuntimeError("Esta operação exige TAN_ENV=production explícito.")
+    if os.environ.get("TAN_ALLOW_PRODUCTION_READS") != "CONFIRM_PRODUCTION_READ_ONLY":
+        raise RuntimeError(
+            "Autorize a leitura de produção com TAN_ALLOW_PRODUCTION_READS."
+        )
+    return resolve_database_target().url
+
 
 # Logs
 LOG_FILE_PATH = LOGS_DIR / "coleta.log"
