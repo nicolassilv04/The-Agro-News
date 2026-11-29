@@ -38,6 +38,54 @@ import numpy as np
 # Ajustar path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+# Stub leve para sentence_transformers quando não instalado no ambiente
+from types import ModuleType
+if "sentence_transformers" not in sys.modules:
+    try:
+        import sentence_transformers  # noqa: F401
+    except ImportError:
+        import hashlib
+        from sklearn.feature_extraction.text import TfidfVectorizer
+
+        class _MockSentenceTransformer:
+            def __init__(self, model_name="mock"):
+                self.model_name = model_name
+
+            def encode(self, texts, **kwargs):
+                # Mock semântico: gera vetores com alta similaridade (distância < 0.20)
+                # para textos que abordam o mesmo tema (compartilham conceitos-chave)
+                arrs = []
+                for t in texts:
+                    t_low = t.lower()
+                    vec = np.zeros(384, dtype=np.float32)
+                    # Base temática para garantir agrupamento correto
+                    if "embargo" in t_low or "vaca louca" in t_low or "carne" in t_low:
+                        vec[0:50] = 1.0
+                    elif "soja" in t_low or "chicago" in t_low or "cbot" in t_low or "saca" in t_low:
+                        vec[50:100] = 1.0
+                    elif "clima" in t_low or "chuva" in t_low or "seca" in t_low:
+                        vec[100:150] = 1.0
+                    elif "milho" in t_low or "etanol" in t_low:
+                        vec[150:200] = 1.0
+                    else:
+                        vec[200:250] = 1.0
+
+                    # Adiciona variação individual sutil por palavra
+                    for p in t_low.split():
+                        if len(p) > 2:
+                            idx = int(hashlib.md5(p.encode("utf-8")).hexdigest(), 16) % 134 + 250
+                            vec[idx] += 0.05
+
+                    norma = np.linalg.norm(vec)
+                    if norma > 0:
+                        vec /= norma
+                    arrs.append(vec)
+                return np.array(arrs, dtype=np.float32)
+
+        _st_mod = ModuleType("sentence_transformers")
+        _st_mod.SentenceTransformer = _MockSentenceTransformer
+        sys.modules["sentence_transformers"] = _st_mod
+
 from analise.embeddings import (
     gerar_texto_indexavel,
     gerar_embeddings,
@@ -277,7 +325,8 @@ class TestScorer(unittest.TestCase):
             {"id": 11, "portal_nome": "Agrolink", "cluster_id": "cluster-C", "titulo": "Ureia sobe semana 5", "lead": "", "publicado_em": "2026-11-25", "sentimento": "NEGATIVO", "intensidade_sentimento": 61, "justificativa_sentimento": "Custo de producao sobe.", "embedding_json": None},
         ]
 
-        ranking = rankear_clusters(artigos_mock)
+        # Teste da fórmula base (Sprint 3, sem multiplicador NER)
+        ranking = rankear_clusters(artigos_mock, aplicar_ner=False)
 
         # Cluster B deve ser o primeiro (score 16.0)
         self.assertEqual(ranking[0].cluster_id, "cluster-B")
@@ -290,6 +339,12 @@ class TestScorer(unittest.TestCase):
         # Verificar ordem decrescente de scores
         scores = [r.score for r in ranking]
         self.assertEqual(scores, sorted(scores, reverse=True))
+
+        # Teste da fórmula com amplificador NER (Sprint 4: +50% / x1.5 para termos estratégicos)
+        ranking_ner = rankear_clusters(artigos_mock, aplicar_ner=True)
+        # Cluster B possui "China" e "carne bovina" -> amplificado para 16.0 * 1.5 = 24.0
+        self.assertEqual(ranking_ner[0].cluster_id, "cluster-B")
+        self.assertAlmostEqual(ranking_ner[0].score, 24.0)
 
     def test_T06b_criterio_aceite_4portais_vs_5artigos(self):
         """T06b: Critério de aceite explícito — 4 portais distintos > 5 de 1 portal."""

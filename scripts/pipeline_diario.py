@@ -43,6 +43,8 @@ from analise.embeddings import gerar_texto_indexavel, gerar_embeddings, embeddin
 from analise.clusterizador import gerar_resultados_cluster
 from analise.scorer import rankear_clusters
 from analise.email_template import renderizar_newsletter_completa_html
+from analise.polymarket import gerar_previsao_polymarket, PolymarketPrevisao
+from Persona.gerar_materia import gerar_materia_para_dados
 
 # Configuração de Logging
 LOGS_DIR = _RAIZ / "logs"
@@ -267,6 +269,19 @@ class PipelineDiarioOrquestrador:
             html_newsletter=html_newsletter,
         )
 
+        # Sincronizar também com a tabela edicao_diaria para curadoria e exportação
+        stories_edicao = [
+            {
+                "posicao": idx + 1,
+                "cluster_id": topico["cluster_id"],
+                "artigo_central_id": topico.get("artigo_central_id"),
+                "macro_tema": topico.get("categoria", "Mercado e Cotações"),
+                "score": float(topico.get("score", 0.0)),
+            }
+            for idx, topico in enumerate(topicos_newsletter)
+        ]
+        self.db.salvar_edicao_diaria(data_edicao=data_iso, stories=stories_edicao)
+
         metricas["edicao_id"] = edicao_id
         metricas["duracao_total_s"] = round(time.perf_counter() - inicio_tempo, 2)
 
@@ -289,33 +304,181 @@ class PipelineDiarioOrquestrador:
     ) -> Dict[str, Any]:
         """
         Estrutura o conteúdo editorial de cada tópico, garantindo:
-          - Texto em 4 blocos da Persona (The News Agro)
+          - Texto em 4 blocos da Persona (The News Agro) via geração real com Gemini
           - Termômetro Setorial (com justificativa)
           - Mercado Preditivo (Polymarket): pergunta SIM/NÃO, prob_sim + prob_nao = 100%, gatilho <= 7 dias
+          - Tratamento resiliente de ausência de credenciais, erros de API ou falhas na auditoria
         """
-        # Formular pergunta Polymarket objetiva baseada no tema
-        pergunta_poly = f"A cotação/cenário de {titulo_central[:35].strip()} manterá tendência nos próximos 7 dias?"
-        prob_sim = 60 if sentimento_base == "POSITIVO" else (40 if sentimento_base == "NEGATIVO" else 50)
-        prob_nao = 100 - prob_sim
+        artigo_central_id = cluster_info.artigo_central_id
+        corpo_central = ""
+        artigos_relacionados_textos: List[str] = []
+
+        # Recuperar corpo completo e textos relacionados dos artigos do cluster
+        if hasattr(cluster_info, "artigos") and cluster_info.artigos:
+            for art in cluster_info.artigos:
+                if art.get("id") == artigo_central_id:
+                    corpo_central = art.get("corpo_texto") or ""
+                else:
+                    t = art.get("titulo", "").strip()
+                    l = (art.get("lead") or "").strip()
+                    if t:
+                        artigos_relacionados_textos.append(f"{t}: {l}" if l else t)
+
+        # 1. Geração Editorial da Persona (chamada real)
+        persona_artigo = None
+        persona_status = "pendente_api"
+        persona_auditoria = None
+
+        try:
+            resultado_persona = gerar_materia_para_dados(
+                cluster=categoria,
+                titulo=titulo_central,
+                lead=lead_central,
+                corpo=corpo_central,
+                relacionadas=artigos_relacionados_textos[:5],
+                data=datetime.now().strftime("%d/%m/%Y"),
+            )
+            persona_auditoria = resultado_persona.get("auditoria", {})
+            if persona_auditoria.get("status") == "[APROVADO]":
+                persona_artigo = resultado_persona["artigo"]
+                persona_status = "aprovado_persona"
+                logger.info(
+                    "Tópico #%d: Persona gerada e aprovada na auditoria editorial (%s).",
+                    posicao,
+                    persona_auditoria.get("total_palavras"),
+                )
+            else:
+                persona_status = "reprovado_auditoria"
+                logger.warning(
+                    "Tópico #%d: Matéria da Persona reprovada na auditoria: %s",
+                    posicao,
+                    persona_auditoria.get("checks"),
+                )
+        except Exception as exc:
+            persona_status = f"erro_api: {type(exc).__name__}"
+            logger.info(
+                "Tópico #%d: Persona real não executada (%s). Utilizando redação informativa do cluster.",
+                posicao,
+                exc,
+            )
+
+        # 2. Geração da Previsão Polymarket (chamada real)
+        poly_pergunta: str
+        poly_prob_sim: int
+        poly_prob_nao: int
+        poly_gatilho: str
+        poly_prazo: int = 7
+
+        try:
+            prev_poly = gerar_previsao_polymarket(
+                titulo=titulo_central,
+                lead=lead_central,
+                corpo_texto=corpo_central or lead_central,
+            )
+            if prev_poly and isinstance(prev_poly, PolymarketPrevisao):
+                poly_pergunta = prev_poly.pergunta
+                poly_prob_sim = prev_poly.prob_sim
+                poly_prob_nao = prev_poly.prob_nao
+                poly_gatilho = prev_poly.gatilho
+                poly_prazo = prev_poly.prazo_dias
+            else:
+                raise ValueError("Previsão retornou None")
+        except Exception:
+            # Fallback estruturado consistente com a taxonomia de sentimento
+            poly_pergunta = f"A cotação ou cenário de {titulo_central[:45].strip()} manterá tendência de alta nos próximos 7 dias?"
+            poly_prob_sim = 60 if sentimento_base == "POSITIVO" else (40 if sentimento_base == "NEGATIVO" else 50)
+            poly_prob_nao = 100 - poly_prob_sim
+            poly_gatilho = "Fechamento oficial de mercado da próxima sexta-feira (Cepea/B3/Secex)."
+            poly_prazo = 7
+
+        # 3. Montagem dos blocos de texto
+        if persona_artigo is not None:
+            titulo_final = persona_artigo.titulo
+            resumao_final = persona_artigo.resumao
+            o_que_aconteceu = persona_artigo.o_que_aconteceu
+            o_que_muda = persona_artigo.o_que_muda_pra_voce
+            e_agora = persona_artigo.e_agora
+            fechamento = persona_artigo.fechamento
+            texto_formatado = persona_artigo.texto_formatado
+        else:
+            # Redação factual baseada estritamente no cluster apurado
+            titulo_final = titulo_central
+            resumao_final = lead_central[:140] if lead_central else "Impacto consolidado nos principais portais do agronegócio."
+            fontes_citadas = ", ".join(cluster_info.portais[:3]) if hasattr(cluster_info, "portais") else "fontes apuradas"
+            o_que_aconteceu = (
+                f"Fato apurado por {cluster_info.diversidade_fontes} fontes ({fontes_citadas}). "
+                f"{lead_central or corpo_central[:200]}"
+            )
+            o_que_muda = (
+                "Para o produtor rural, oscilações nessa temática exigem cautela na comercialização "
+                "e atenção redobrada aos custos de insumos e logística."
+            )
+            e_agora = "Avalie sua exposição de mercado e consulte a cooperativa da sua região."
+            fechamento = "No campo, informação apurada com antecedência protege a margem da safra."
+            texto_formatado = f"**{titulo_final}**\n_{resumao_final}_\n\n**O que aconteceu**\n{o_que_aconteceu}\n\n**O que isso muda pra você**\n{o_que_muda}\n\n**E agora?**\n{e_agora}\n\n{fechamento}"
+
+        # 4. Atualizar no banco SQLite para o artigo central
+        if artigo_central_id:
+            try:
+                with self.db.get_connection() as conn:
+                    # Garantir colunas da sprint 4 na tabela artigos
+                    cursor = conn.cursor()
+                    cursor.execute("PRAGMA table_info(artigos);")
+                    cols = {r["name"] for r in cursor.fetchall()}
+                    for col_n, col_t in [
+                        ("texto_final", "TEXT"),
+                        ("polymarket_pergunta", "TEXT"),
+                        ("polymarket_prob_sim", "INTEGER"),
+                        ("polymarket_prob_nao", "INTEGER"),
+                        ("polymarket_gatilho", "TEXT"),
+                    ]:
+                        if col_n not in cols:
+                            cursor.execute(f"ALTER TABLE artigos ADD COLUMN {col_n} {col_t};")
+                    cursor.execute(
+                        """
+                        UPDATE artigos SET
+                            texto_final = ?,
+                            polymarket_pergunta = ?,
+                            polymarket_prob_sim = ?,
+                            polymarket_prob_nao = ?,
+                            polymarket_gatilho = ?
+                        WHERE id = ?;
+                        """,
+                        (
+                            texto_formatado,
+                            poly_pergunta,
+                            poly_prob_sim,
+                            poly_prob_nao,
+                            poly_gatilho,
+                            artigo_central_id,
+                        ),
+                    )
+                    conn.commit()
+            except Exception as exc_db:
+                logger.warning("Falha ao sincronizar artigo_central #%s no banco: %s", artigo_central_id, exc_db)
 
         return {
             "cluster_id": cluster_info.cluster_id,
-            "titulo": titulo_central,
-            "resumao": lead_central[:140] if lead_central else "Impacto consolidado nos principais portais do agronegócio.",
-            "o_que_aconteceu": f"Cobertura apurada por {cluster_info.diversidade_fontes} fontes ({', '.join(cluster_info.portais[:3])}). {lead_central}",
-            "o_que_muda_pra_voce": "O produtor rural deve acompanhar as variações de cotação e custos logísticos para calibrar o fechamento de contratos.",
-            "e_agora": "Verifique a posição de venda com sua cooperativa ou corretora de confiança.",
-            "fechamento": "No agro, informação antecipada é dinheiro no bolso.",
+            "artigo_central_id": artigo_central_id,
+            "score": cluster_info.score,
+            "titulo": titulo_final,
+            "resumao": resumao_final,
+            "o_que_aconteceu": o_que_aconteceu,
+            "o_que_muda_pra_voce": o_que_muda,
+            "e_agora": e_agora,
+            "fechamento": fechamento,
+            "texto_formatado": texto_formatado,
             "categoria": categoria,
             "sentimento": sentimento_base,
             "intensidade_sentimento": intensidade_base,
-            "justificativa_sentimento": f"Repercussão mercadológica com {cluster_info.volume_total} matérias em {cluster_info.diversidade_fontes} portais.",
+            "justificativa_sentimento": f"Repercussão com {cluster_info.volume_total} matérias em {cluster_info.diversidade_fontes} portais.",
+            "persona_status": persona_status,
             "polymarket": {
-                "pergunta": pergunta_poly,
-                "prob_sim": prob_sim,
-                "prob_nao": prob_nao,
-                "gatilho_resolucao": "Fechamento oficial de mercado da próxima sexta-feira (Cepea/B3/Secex).",
-                "data_limite": "Em até 7 dias",
+                "pergunta": poly_pergunta,
+                "prob_sim": poly_prob_sim,
+                "prob_nao": poly_prob_nao,
+                "gatilho_resolucao": poly_gatilho,
+                "data_limite": f"Em até {poly_prazo} dias",
             },
         }
 

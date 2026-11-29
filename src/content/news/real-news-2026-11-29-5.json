@@ -1,0 +1,41 @@
+{
+  "id": "real-news-2026-11-29-5",
+  "slug": "2026-11-29-5-preco-da-ureia-e-dos-nitrogenados-sobe-18-com-tensoes-logisticas-no-ex",
+  "title": "Preço da ureia e dos nitrogenados sobe 18% com tensões logísticas no exterior",
+  "subtitle": "Apuração consolidada e curada pelo pipeline The Agro News",
+  "summary": "Encarecimento do gás natural e fretes marítimos pressiona custos da adubação de cobertura.",
+  "content": "<p class=\"article-lead\" style=\"font-size: 1.12rem; font-weight: 500; line-height: 1.65; color: #1e293b; margin-bottom: 1.25rem;\">Encarecimento do gás natural e fretes marítimos pressiona custos da adubação de cobertura.</p>\n\n<h3 style=\"font-size: 1.2rem; font-weight: 700; margin-top: 1.5rem; margin-bottom: 0.5rem; color: #0f172a;\">O que aconteceu</h3>\n\n<p style=\"font-size: 1.05rem; line-height: 1.75; color: #334155; margin-bottom: 1.15rem;\">Fato apurado por 5 fontes (AgFeed, Agrolink, Canal Rural). Encarecimento do gás natural e fretes marítimos pressiona custos da adubação de cobertura.</p>\n\n<h3 style=\"font-size: 1.2rem; font-weight: 700; margin-top: 1.5rem; margin-bottom: 0.5rem; color: #0f172a;\">O que isso muda pra você</h3>\n\n<p style=\"font-size: 1.05rem; line-height: 1.75; color: #334155; margin-bottom: 1.15rem;\">Para o produtor rural, oscilações nessa temática exigem cautela na comercialização e atenção redobrada aos custos de insumos e logística.</p>\n\n<h3 style=\"font-size: 1.2rem; font-weight: 700; margin-top: 1.5rem; margin-bottom: 0.5rem; color: #0f172a;\">E agora?</h3>\n\n<p style=\"font-size: 1.05rem; line-height: 1.75; color: #334155; margin-bottom: 1.15rem;\">Avalie sua exposição de mercado e consulte a cooperativa da sua região.</p>\n\n<p style=\"font-size: 1.05rem; font-style: italic; line-height: 1.75; color: #475569; margin-top: 1.5rem; padding-top: 1rem; border-top: 1px solid #e2e8f0;\">No campo, informação apurada com antecedência protege a margem da safra.</p>",
+  "category": "agricultura",
+  "published_at": "2026-11-29T06:00:00-03:00",
+  "updated_at": "2026-11-29T06:00:00-03:00",
+  "edition_id": "edition-2026-11-29",
+  "is_featured": false,
+  "heroImage": "https://images.unsplash.com/photo-1592982537447-7440770cbfc9?auto=format&fit=crop&w=1200&q=85",
+  "heroAlt": "Preço da ureia e dos nitrogenados sobe 18% com tensões logísticas no exterior",
+  "source": {
+    "name": "The Agro News Engine",
+    "url": "https://theagronews.com.br",
+    "accessedAt": "2026-11-29T06:00:00-03:00"
+  },
+  "sources_count": 1,
+  "tags": [
+    "agricultura",
+    "agronegócio",
+    "inteligência"
+  ],
+  "nlp": {
+    "importance_score": 42.0,
+    "sentiment": "neutral",
+    "cluster_id": "cluster-2026-11-29-0000",
+    "topics": [
+      "agricultura",
+      "agronegócio"
+    ],
+    "key_points": [
+      "Encarecimento do gás natural e fretes marítimos pressiona custos da adubação de cobertura.",
+      "Fato apurado por 5 fontes (AgFeed, Agrolink, Canal Rural). Encarecimento do gás natural e fretes marítimos pressiona custos da adubação de cobertura.",
+      "Previsão de Mercado: A cotação ou cenário de Preço da ureia e dos nitrogenados sobe 18% co manterá tendência de alta nos próximos 7 dias? (SIM: 50%)"
+    ],
+    "tan_summary": "Encarecimento do gás natural e fretes marítimos pressiona custos da adubação de cobertura."
+  }
+}

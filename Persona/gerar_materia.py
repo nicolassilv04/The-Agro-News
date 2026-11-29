@@ -86,13 +86,15 @@ def gerar_materia(
     centroide: str,
     relacionadas: Optional[list[str]] = None,
     data: Optional[str] = None,
+    client: Optional[Any] = None,
 ) -> Dict[str, Any]:
     """
     Envia a notícia para o Gemini e devolve o artigo validado.
     Retorna um dict com 'artigo' (NewsletterArticle) e 'auditoria' (métricas).
+    Permite passar `client` customizado para testes unitários.
     """
     api_key = os.environ.get("GEMINI_API_KEY")
-    if not api_key:
+    if not api_key and client is None:
         raise RuntimeError(
             "A variável GEMINI_API_KEY não está definida. Configure sua chave da API do Gemini no ambiente antes de executar."
         )
@@ -100,7 +102,9 @@ def gerar_materia(
     relacionadas = relacionadas or []
     user_msg = build_user_message(cluster, centroide, relacionadas, data)
 
-    client = genai.Client(api_key=api_key)
+    if client is None:
+        client = genai.Client(api_key=api_key)
+
     response = client.models.generate_content(
         model=os.environ.get("GEMINI_MODEL", DEFAULT_MODEL),
         contents=user_msg,
@@ -112,14 +116,24 @@ def gerar_materia(
         ),
     )
 
-    raw = (response.text or "").strip()
+    raw = (getattr(response, "text", None) or "").strip()
     if not raw:
         raise RuntimeError("O Gemini retornou uma resposta vazia.")
 
+    # Remove eventuais marcadores markdown de blocos de código
+    raw_limpo = raw
+    if raw_limpo.startswith("```"):
+        linhas = raw_limpo.splitlines()
+        if linhas and linhas[0].startswith("```"):
+            linhas = linhas[1:]
+        if linhas and linhas[-1].startswith("```"):
+            linhas = linhas[:-1]
+        raw_limpo = "\n".join(linhas).strip()
+
     try:
-        data_dict = json.loads(raw)
+        data_dict = json.loads(raw_limpo)
     except json.JSONDecodeError as error:
-        raise ValueError("O Gemini não retornou um JSON válido.") from error
+        raise ValueError(f"O Gemini não retornou um JSON válido: {raw[:200]}") from error
 
     if not isinstance(data_dict, dict):
         raise ValueError("A resposta do Gemini precisa ser um objeto JSON.")
@@ -127,6 +141,36 @@ def gerar_materia(
     artigo = NewsletterArticle(**data_dict)
     auditoria = _auditar(artigo)
     return {"artigo": artigo, "auditoria": auditoria, "raw_response": raw}
+
+
+def gerar_materia_para_dados(
+    cluster: str,
+    titulo: str,
+    lead: Optional[str] = None,
+    corpo: Optional[str] = None,
+    relacionadas: Optional[list[str]] = None,
+    data: Optional[str] = None,
+    client: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """
+    Gera matéria editorial da Persona a partir dos dados em memória de uma notícia
+    (utilizado diretamente pelo pipeline diário e pela curadoria).
+    """
+    partes = [titulo.strip()]
+    if lead and lead.strip():
+        partes.append(lead.strip())
+    if corpo and corpo.strip():
+        # Limita tamanho do corpo para contexto econômico e focado
+        partes.append(corpo.strip()[:2000])
+
+    centroide = "\n\n".join(partes)
+    return gerar_materia(
+        cluster=cluster,
+        centroide=centroide,
+        relacionadas=relacionadas,
+        data=data,
+        client=client,
+    )
 
 
 # ==============================================================================

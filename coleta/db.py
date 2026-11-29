@@ -84,6 +84,24 @@ class DatabaseManager:
             if "embedding_json" not in colunas:
                 cursor.execute("ALTER TABLE artigos ADD COLUMN embedding_json TEXT;")
 
+            # Sprint 4 — Colunas editoriais, Polymarket, NER e aprovação
+            colunas_sprint4 = [
+                ("texto_final", "TEXT"),
+                ("polymarket_pergunta", "TEXT"),
+                ("polymarket_prob_sim", "INTEGER"),
+                ("polymarket_prob_nao", "INTEGER"),
+                ("polymarket_gatilho", "TEXT"),
+                ("polymarket_prazo_dias", "INTEGER"),
+                ("macro_tema", "TEXT"),
+                ("aprovado_curador", "INTEGER DEFAULT 0"),
+                ("ner_termos", "TEXT"),
+                ("ner_categorias", "TEXT"),
+                ("ner_tem_estrategico", "INTEGER DEFAULT 0"),
+            ]
+            for col_nome, col_tipo in colunas_sprint4:
+                if col_nome not in colunas:
+                    cursor.execute(f"ALTER TABLE artigos ADD COLUMN {col_nome} {col_tipo};")
+
             # Índices ML para queries frequentes
             cursor.execute("""
                 CREATE INDEX IF NOT EXISTS idx_artigos_cluster_id ON artigos(cluster_id);
@@ -723,7 +741,7 @@ class DatabaseManager:
             return res
 
     def atualizar_status_edicao(self, edicao_id: int, novo_status: str) -> bool:
-        """Atualiza o status de uma edição (ex: aguardando_aprovacao_curador -> aprovado_enviado)."""
+        """Atualiza o status de uma edição por ID (compatibilidade)."""
         agora = datetime.now(timezone.utc).isoformat()
         with self.get_connection() as conn:
             cursor = conn.cursor()
@@ -733,4 +751,61 @@ class DatabaseManager:
             )
             conn.commit()
             return cursor.rowcount > 0
+
+    def sincronizar_aprovacao_edicao(self, data_edicao: str, novo_status: str = "aprovado_curador") -> None:
+        """
+        Sincroniza atomicamente a aprovação em todas as entidades relacionadas:
+        tabela `edicoes`, tabela `edicao_diaria` e artigos associados àquela edição.
+        """
+        agora = datetime.now(timezone.utc).isoformat()
+        with self.get_connection() as conn:
+            # 1. Atualizar na tabela edicoes
+            conn.execute(
+                "UPDATE edicoes SET status = ?, atualizado_em = ? WHERE data_edicao = ?;",
+                (novo_status, agora, data_edicao),
+            )
+            # 2. Atualizar na tabela edicao_diaria
+            conn.execute(
+                "UPDATE edicao_diaria SET aprovado = 1 WHERE data_edicao = ?;",
+                (data_edicao,),
+            )
+            # 3. Atualizar artigos centrais daquela edicao_diaria
+            cursor = conn.cursor()
+            cursor.execute(
+                "SELECT artigo_central_id FROM edicao_diaria WHERE data_edicao = ? AND artigo_central_id IS NOT NULL;",
+                (data_edicao,),
+            )
+            ids = [r["artigo_central_id"] for r in cursor.fetchall()]
+            if ids:
+                placeholders = ",".join("?" for _ in ids)
+                conn.execute(
+                    f"UPDATE artigos SET aprovado_curador = 1 WHERE id IN ({placeholders});",
+                    ids,
+                )
+            conn.commit()
+            logger.info("Edição %s e seus %d artigos sincronizados como '%s'.", data_edicao, len(ids), novo_status)
+
+    def obter_edicoes_aprovadas(self) -> List[Dict[str, Any]]:
+        """Retorna todas as edições elegíveis com status aprovado."""
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                SELECT id, data_edicao, status, titulo, resumo, conteudo_json,
+                       html_newsletter, criado_em, atualizado_em
+                FROM edicoes
+                WHERE status IN ('aprovado', 'aprovado_curador', 'aprovado_enviado')
+                ORDER BY data_edicao ASC;
+                """
+            )
+            registros = []
+            for row in cursor.fetchall():
+                d = dict(row)
+                try:
+                    d["conteudo_json"] = json.loads(d["conteudo_json"])
+                except Exception:
+                    pass
+                registros.append(d)
+            return registros
+
 

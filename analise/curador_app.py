@@ -300,7 +300,7 @@ def _metricas_sidebar(data_ref: date) -> tuple[int, int, int]:
 
 
 def _aprovar_todos(stories: List[Dict[str, Any]], data_ref: Optional[date] = None) -> None:
-    """Marca aprovado_curador=1 para todos os artigos centrais e na edicao_diaria."""
+    """Marca aprovado_curador=1 para todos os artigos centrais, na edicao_diaria e na tabela edicoes."""
     ids = [s["artigo_central_id"] for s in stories if s.get("artigo_central_id")]
     if not ids:
         return
@@ -320,6 +320,11 @@ def _aprovar_todos(stories: List[Dict[str, Any]], data_ref: Optional[date] = Non
             if "edicao_diaria" in tabelas:
                 con.execute(
                     "UPDATE edicao_diaria SET aprovado=1 WHERE data_edicao=?",
+                    (data_ref.isoformat(),),
+                )
+            if "edicoes" in tabelas:
+                con.execute(
+                    "UPDATE edicoes SET status='aprovado_curador' WHERE data_edicao=?",
                     (data_ref.isoformat(),),
                 )
         con.commit()
@@ -560,7 +565,51 @@ for idx, story in enumerate(stories, start=1):
 st.subheader("✅ Aprovação da Edição")
 
 if todos_aprovados:
-    st.success("✅ **Edição Aprovada** — Pronto para envio.")
+    st.success("✅ **Edição Aprovada** — Pronto para envio e publicação.")
+    col_exp1, col_exp2 = st.columns([2, 1])
+    with col_exp1:
+        if st.button("🚀 Exportar Edição para o Portal Astro (SSG)", type="primary", use_container_width=True):
+            try:
+                from analise.exportador_astro import ExportadorAstro
+                from coleta.db import DatabaseManager
+                db_mgr = DatabaseManager(db_path=DB_PATH)
+                edicao_dados = db_mgr.obter_edicao_por_data(data_ref.isoformat())
+                if not edicao_dados:
+                    # Montar a partir dos stories da edicao_diaria se a tabela edicoes ainda não tiver sido salva
+                    topicos_montados = []
+                    for st_item in stories:
+                        topicos_montados.append({
+                            "cluster_id": st_item.get("cluster_id"),
+                            "titulo": st_item.get("artigo_central_titulo"),
+                            "resumao": st_item.get("artigo_central_lead"),
+                            "o_que_aconteceu": st_item.get("artigo_central_lead"),
+                            "o_que_muda_pra_voce": st_item.get("texto_final") or "Acompanhe as oscilações de mercado e cotações.",
+                            "e_agora": "Consulte sua cooperativa ou corretora.",
+                            "fechamento": "No campo, informação antecipada protege a margem.",
+                            "categoria": st_item.get("macro_tema_display", "Mercado e Cotações"),
+                            "sentimento": st_item.get("sentimento_predominante", "NEUTRO"),
+                            "intensidade_sentimento": int(st_item.get("intensidade_sentimento", 70)),
+                            "score": st_item.get("score", 10.0),
+                            "portais": st_item.get("portais", []),
+                            "polymarket": {
+                                "pergunta": st_item.get("polymarket_pergunta"),
+                                "prob_sim": st_item.get("polymarket_prob_sim", 50),
+                                "prob_nao": st_item.get("polymarket_prob_nao", 50),
+                                "gatilho_resolucao": st_item.get("polymarket_gatilho"),
+                            },
+                        })
+                    edicao_dados = {
+                        "data_edicao": data_ref.isoformat(),
+                        "status": "aprovado_curador",
+                        "titulo": f"The Agro News — Edição de {data_ref.strftime('%d/%m/%Y')}",
+                        "resumo": "As 5 principais notícias do agronegócio nacional.",
+                        "conteudo_json": {"topicos": topicos_montados},
+                    }
+                exp = ExportadorAstro()
+                res = exp.exportar_edicao(edicao_dados, forcar_status=True)
+                st.success(f"🎉 Exportação realizada com sucesso! {len(res['noticias_exportadas'])} notícias sincronizadas para o portal.")
+            except Exception as exc:
+                st.error(f"Erro ao exportar para o Astro: {exc}")
 else:
     if st.button(
         "✅ Salvar Alterações e Aprovar Envio",
