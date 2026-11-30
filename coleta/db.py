@@ -1,6 +1,5 @@
 """
-Camada de persistência e banco de dados para o pipeline de coleta.
-Suporta SQLite nativo (padrão) e PostgreSQL com restrição de unicidade na URL.
+Camada de persistência SQLite para o pipeline de coleta.
 Sprint 2 - Dupla A (Cards 8.1 e 8.7 / US-1, US-2, US-7).
 Sprint 3 - Suporte a colunas ML: cluster_id, sentimento, intensidade, justificativa, embedding_json.
 Suporte a segmentação por verticais de notícias (categoria/idioma).
@@ -14,14 +13,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import List, Dict, Any, Optional, Set
 
-from coleta.config import SQLITE_DB_PATH, DATABASE_URL
+from coleta.config import SQLITE_DB_PATH
 
 logger = logging.getLogger("coleta.db")
 
 
 class DatabaseManager:
     """
-    Gerenciador de banco de dados resiliente com verificação prévia de links,
+    Gerenciador SQLite com verificação prévia de links,
     deduplicação garantida por restrição de unicidade e log de auditoria.
     """
 
@@ -677,6 +676,33 @@ class DatabaseManager:
         with self.get_connection() as conn:
             cursor = conn.cursor()
             cursor.execute(
+                "SELECT id FROM edicoes WHERE data_edicao = ? ORDER BY id DESC LIMIT 1;",
+                (data_edicao,),
+            )
+            existente = cursor.fetchone()
+            if existente:
+                edicao_id = existente["id"]
+                cursor.execute(
+                    """
+                    UPDATE edicoes
+                    SET status = ?, titulo = ?, resumo = ?, conteudo_json = ?,
+                        html_newsletter = ?, atualizado_em = ?
+                    WHERE id = ?;
+                    """,
+                    (
+                        status,
+                        titulo or f"The Agro News — Edição de {data_edicao}",
+                        resumo or "As 5 principais notícias do agronegócio.",
+                        json_str,
+                        html_newsletter,
+                        agora,
+                        edicao_id,
+                    ),
+                )
+                conn.commit()
+                return edicao_id
+
+            cursor.execute(
                 """
                 INSERT INTO edicoes (
                     data_edicao, status, titulo, resumo, conteudo_json,
@@ -696,6 +722,37 @@ class DatabaseManager:
             )
             conn.commit()
             return cursor.lastrowid or 0
+
+    def atualizar_conteudo_edicao(
+        self,
+        edicao_id: int,
+        conteudo_json: Dict[str, Any] | str,
+        html_newsletter: Optional[str] = None,
+    ) -> bool:
+        """Atualiza o conteúdo editorial sem alterar o status da edição."""
+        json_str = (
+            json.dumps(conteudo_json, ensure_ascii=False)
+            if isinstance(conteudo_json, (dict, list))
+            else str(conteudo_json)
+        )
+        titulo = conteudo_json.get("titulo") if isinstance(conteudo_json, dict) else None
+        resumo = conteudo_json.get("resumo") if isinstance(conteudo_json, dict) else None
+        agora = datetime.now(timezone.utc).isoformat()
+
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            cursor.execute(
+                """
+                UPDATE edicoes
+                SET titulo = COALESCE(?, titulo),
+                    resumo = COALESCE(?, resumo),
+                    conteudo_json = ?, html_newsletter = ?, atualizado_em = ?
+                WHERE id = ?;
+                """,
+                (titulo, resumo, json_str, html_newsletter, agora, edicao_id),
+            )
+            conn.commit()
+            return cursor.rowcount > 0
 
     def obter_edicao_por_data(self, data_edicao: str) -> Optional[Dict[str, Any]]:
         """Retorna a edição mais recente de uma data específica."""

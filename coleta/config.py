@@ -8,7 +8,6 @@ Atualizado com catálogo expandido para ~50 fontes segmentadas por verticais:
 - The Agro News Business (Mercado financeiro, agtechs, cotações e negócios)
 """
 
-import os
 from pathlib import Path
 
 # Diretórios base
@@ -20,8 +19,7 @@ DATA_DIR.mkdir(parents=True, exist_ok=True)
 LOGS_DIR.mkdir(parents=True, exist_ok=True)
 
 # Banco de dados
-# Permite PostgreSQL via DATABASE_URL ou SQLite local por padrão
-DATABASE_URL = os.environ.get("DATABASE_URL", f"sqlite:///{DATA_DIR / 'tan_news.db'}")
+# Banco local SQLite
 SQLITE_DB_PATH = DATA_DIR / "tan_news.db"
 
 # Logs

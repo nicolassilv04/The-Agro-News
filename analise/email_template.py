@@ -260,13 +260,15 @@ def renderizar_topico_materia_html(item: Dict[str, Any], indice: int) -> str:
         justificativa=justificativa,
     )
 
-    polymarket_html = renderizar_polymarket_html(
-        pergunta=pergunta_poly,
-        prob_sim=prob_sim,
-        prob_nao=prob_nao,
-        gatilho_resolucao=gatilho_poly,
-        data_limite=data_limite,
-    )
+    polymarket_html = ""
+    if polymarket.get("enabled") is not False:
+        polymarket_html = renderizar_polymarket_html(
+            pergunta=pergunta_poly,
+            prob_sim=prob_sim,
+            prob_nao=prob_nao,
+            gatilho_resolucao=gatilho_poly,
+            data_limite=data_limite,
+        )
 
     e_agora_html = ""
     if e_agora and str(e_agora).strip():

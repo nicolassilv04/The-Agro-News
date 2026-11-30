@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import sys
 import sqlite3
+import json
 import logging
 from pathlib import Path
 from datetime import date, datetime, timedelta
@@ -65,6 +66,134 @@ def get_db_connection() -> sqlite3.Connection:
     con = sqlite3.connect(DB_PATH)
     con.row_factory = sqlite3.Row
     return con
+
+
+def _carregar_edicao_completa(data_ref: date) -> Optional[Dict[str, Any]]:
+    from coleta.db import DatabaseManager
+
+    return DatabaseManager(db_path=DB_PATH).obter_edicao_por_data(data_ref.isoformat())
+
+
+def _salvar_edicao_completa(edicao_id: int, conteudo: Dict[str, Any]) -> None:
+    from analise.email_template import renderizar_newsletter_completa_html
+    from coleta.db import DatabaseManager
+
+    db = DatabaseManager(db_path=DB_PATH)
+    html_newsletter = renderizar_newsletter_completa_html(conteudo)
+    if not db.atualizar_conteudo_edicao(edicao_id, conteudo, html_newsletter):
+        raise RuntimeError(f"Edição {edicao_id} não encontrada para atualização.")
+
+
+def _exibir_edicao_completa(edicao: Dict[str, Any], data_ref: date) -> None:
+    dados = edicao.get("conteudo_json")
+    if not isinstance(dados, dict) or not isinstance(dados.get("topicos"), list):
+        st.error("O conteúdo salvo da edição está inválido.")
+        return
+
+    aprovada = edicao.get("status") == "aprovada"
+    st.subheader(edicao.get("titulo") or "Edição editorial")
+    st.caption(f"Status: **{edicao.get('status', 'desconhecido')}** · Edição local no SQLite")
+
+    conteudo = dict(dados)
+    conteudo["titulo"] = st.text_input(
+        "Título da edição",
+        value=str(dados.get("titulo", "")),
+        key=f"edicao-titulo-{edicao['id']}",
+        disabled=aprovada,
+    )
+    conteudo["resumo"] = st.text_area(
+        "Abertura da edição",
+        value=str(dados.get("resumo", "")),
+        key=f"edicao-resumo-{edicao['id']}",
+        disabled=aprovada,
+    )
+
+    topicos_editados = []
+    for posicao, original in enumerate(dados["topicos"], start=1):
+        if not isinstance(original, dict):
+            st.error(f"O tópico {posicao} possui formato inválido.")
+            return
+        topico = dict(original)
+        with st.expander(f"Tópico {posicao}: {original.get('titulo', 'Sem título')}", expanded=True):
+            topico["titulo"] = st.text_input(
+                "Título",
+                value=str(original.get("titulo", "")),
+                key=f"edicao-{edicao['id']}-titulo-{posicao}",
+                disabled=aprovada,
+            )
+            topico["resumao"] = st.text_area(
+                "Resumo",
+                value=str(original.get("resumao", "")),
+                key=f"edicao-{edicao['id']}-resumo-{posicao}",
+                disabled=aprovada,
+            )
+            topico["o_que_aconteceu"] = st.text_area(
+                "O que aconteceu",
+                value=str(original.get("o_que_aconteceu", "")),
+                key=f"edicao-{edicao['id']}-aconteceu-{posicao}",
+                height=180,
+                disabled=aprovada,
+            )
+            topico["o_que_muda_pra_voce"] = st.text_area(
+                "O que isso muda para o leitor",
+                value=str(original.get("o_que_muda_pra_voce", "")),
+                key=f"edicao-{edicao['id']}-impacto-{posicao}",
+                disabled=aprovada,
+            )
+            topico["e_agora"] = st.text_area(
+                "E agora? (opcional)",
+                value=str(original.get("e_agora") or ""),
+                key=f"edicao-{edicao['id']}-agora-{posicao}",
+                disabled=aprovada,
+            )
+        topicos_editados.append(topico)
+    conteudo["topicos"] = topicos_editados
+
+    if not aprovada:
+        col_salvar, col_aprovar = st.columns(2)
+        if col_salvar.button("Salvar rascunho", key=f"salvar-edicao-{edicao['id']}"):
+            try:
+                _salvar_edicao_completa(edicao["id"], conteudo)
+                st.success("Rascunho salvo.")
+                st.rerun()
+            except Exception as exc:
+                st.error(f"Falha ao salvar a edição: {exc}")
+
+        if col_aprovar.button(
+            "Aprovar e exportar para o site",
+            type="primary",
+            key=f"aprovar-edicao-{edicao['id']}",
+        ):
+            try:
+                from coleta.db import DatabaseManager
+                from scripts.exportar_edicao import exportar_edicao_aprovada
+
+                _salvar_edicao_completa(edicao["id"], conteudo)
+                db = DatabaseManager(db_path=DB_PATH)
+                if not db.atualizar_status_edicao(edicao["id"], "aprovada"):
+                    raise RuntimeError("Não foi possível aprovar a edição.")
+                arquivo_edicao, arquivo_noticia = exportar_edicao_aprovada(
+                    data_ref.isoformat(), db=db
+                )
+                st.success(
+                    f"Edição aprovada e exportada: {arquivo_edicao.name}; "
+                    f"notícia de destaque: {arquivo_noticia.name}."
+                )
+                st.rerun()
+            except Exception as exc:
+                st.error(f"Falha ao aprovar/exportar a edição: {exc}")
+    else:
+        st.success("Edição aprovada. Os JSONs do site podem ser atualizados novamente.")
+        if st.button("Exportar novamente para o site", key=f"exportar-edicao-{edicao['id']}"):
+            try:
+                from scripts.exportar_edicao import exportar_edicao_aprovada
+
+                arquivo_edicao, arquivo_noticia = exportar_edicao_aprovada(
+                    data_ref.isoformat()
+                )
+                st.success(f"Exportada: {arquivo_edicao.name}; destaque: {arquivo_noticia.name}.")
+            except Exception as exc:
+                st.error(f"Falha ao exportar a edição: {exc}")
 
 
 def salvar_texto(artigo_id: int, texto: str) -> None:
@@ -370,7 +499,7 @@ with st.sidebar:
 
     st.divider()
 
-    if st.button("🔄 Reprocessar Pipeline", use_container_width=True):
+    if st.button("🔄 Reprocessar análise ML (opcional)", use_container_width=True):
         with st.spinner("Rodando pipeline ML…"):
             try:
                 from analise.pipeline_ml import PipelineML
@@ -380,6 +509,17 @@ with st.sidebar:
                 st.rerun()
             except Exception as exc:
                 st.error(f"Erro no pipeline: {exc}")
+    st.caption("A análise ML exige `requirements-full.txt` e configuração de API. A edição demo não.")
+
+    if st.button("🧪 Criar edição local de demonstração", use_container_width=True):
+        try:
+            from scripts.demo_local import criar_edicao_demo
+
+            edicao_id = criar_edicao_demo()
+            st.success(f"Edição #{edicao_id} criada a partir dos dados de exemplo.")
+            st.rerun()
+        except Exception as exc:
+            st.error(f"Falha ao criar edição local: {exc}")
 
     st.divider()
     st.subheader("📊 Resumo do dia")
@@ -405,6 +545,16 @@ st.divider()
 if not DB_PATH.exists():
     st.error(f"Banco de dados não encontrado: `{DB_PATH}`")
     st.info("Execute a coleta e o pipeline ML antes de abrir o painel.")
+    st.stop()
+
+try:
+    edicao_completa = _carregar_edicao_completa(data_ref)
+except Exception as exc:
+    st.error(f"Não foi possível carregar a edição: {exc}")
+    st.stop()
+
+if edicao_completa:
+    _exibir_edicao_completa(edicao_completa, data_ref)
     st.stop()
 
 stories = carregar_edicao_diaria(data_ref)

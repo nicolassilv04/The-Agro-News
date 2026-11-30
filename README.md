@@ -14,22 +14,55 @@
 | Pagefind | Busca estática indexada no build |
 | Prettier | Formatação de código |
 | ESLint + eslint-plugin-astro | Qualidade de código |
-| GitHub Actions | CI/CD automático |
 
 ---
 
 ## Comandos
 
 ```bash
-npm install          # Instalar dependências
-npm run dev          # Servidor de desenvolvimento local
-npm run build        # Build de produção (check + astro build + pagefind)
-npm run preview      # Pré-visualizar o build gerado
-npm run check        # Verificação TypeScript via astro check
-npm run lint         # ESLint
-npm run format       # Formatar com Prettier
-npm run format:check # Verificar formatação (usado no CI)
+npm.cmd ci                # Instalar dependências bloqueadas pelo package-lock
+npm.cmd run dev           # Servidor de desenvolvimento local
+npm.cmd run build         # Build de produção (check + astro build + pagefind)
+npm.cmd run preview       # Pré-visualizar o build gerado
+npm.cmd run check         # Verificação TypeScript via astro check
+npm.cmd run lint          # ESLint
+npm.cmd run format        # Formatar com Prettier
+npm.cmd run format:check  # Verificar formatação
 ```
+
+## Fluxo editorial local (sem chaves)
+
+O fluxo local usa os JSONs de exemplo do site como entrada e o SQLite como
+fonte da edição em revisão. A aprovação no painel exporta notícias e edição
+para `src/content/`, onde o Astro as incorpora no site estático.
+Requer Python 3.10+ e Node.js 18+.
+
+```powershell
+# Preparar o ambiente local e instalar o painel
+node --version
+python --version
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+
+# Criar uma edição demonstrativa no SQLite
+.\.venv\Scripts\python.exe -m scripts.demo_local
+
+# Abrir o painel e revisar/aprovar a edição de hoje
+.\.venv\Scripts\python.exe -m streamlit run analise/curador_app.py
+
+# Em outro terminal, visualizar o site (incluindo os JSONs exportados)
+npm.cmd ci
+npm.cmd run dev
+```
+
+Também é possível criar a edição pelo botão **Criar edição local de demonstração**
+no painel. O conteúdo é de exemplo e deve ser revisado antes de publicar. O modo
+local não chama Gemini nem envia e-mails.
+
+Para instalar as dependências dos módulos de coleta e análise, use
+`.\.venv\Scripts\python.exe -m pip install -r requirements-full.txt`. A coleta
+real precisa de acesso à internet; os recursos de IA também exigem as
+respectivas chaves em `.env`.
 
 ---
 
@@ -93,7 +126,6 @@ tan_project/
 ├── data/                  # JSONs originais (fonte para migração)
 ├── scripts/
 │   └── verify-build.mjs   # Script de smoke test pós-build
-├── .github/workflows/ci.yml
 ├── astro.config.mjs
 ├── tsconfig.json
 ├── eslint.config.mjs
@@ -135,16 +167,12 @@ Futuro: API/NLP/CMS             → src/lib/content.ts → mesmas páginas
 
 ---
 
-## CI/CD
+## Build e publicação do site
 
-O arquivo `.github/workflows/ci.yml` executa automaticamente em cada `push` ou `pull_request` para `main`:
-
-1. `npm ci` — instalação limpa
-2. `npm run check` — verificação TypeScript
-3. `npm run format:check` — verificação de formatação
-4. `npm run build` — build + Pagefind index
-
-O `dist/` gerado é compatível com deploy em Cloudflare Pages, Netlify, Vercel ou GitHub Pages sem configuração adicional de servidor.
+`npm run build` executa a verificação Astro, gera as páginas estáticas e cria o
+índice Pagefind. A pasta `dist/` pode ser hospedada em Cloudflare Pages, Netlify,
+Vercel ou GitHub Pages. A exportação editorial local atualiza os JSONs; o build
+precisa ser publicado para que essas mudanças apareçam no site hospedado.
 
 ---
 
@@ -199,7 +227,7 @@ python -m unittest coleta.test_coleta
 coleta/
 ├── __init__.py         # Pacote Python
 ├── config.py           # Configurações centrais (banco, logs, portais, intervalo)
-├── db.py               # Camada de banco (SQLite/PostgreSQL, deduplicação, auditoria)
+├── db.py               # Camada de banco SQLite (deduplicação, auditoria)
 ├── scrapers.py         # Coletores dos 5 portais com RSS + HTML e limpeza trafilatura
 ├── pipeline.py         # Orquestrador do ciclo de coleta com métricas
 ├── agendador.py        # APScheduler (3h), logging rotativo, CLI

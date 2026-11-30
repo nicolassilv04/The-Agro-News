@@ -26,7 +26,7 @@ import time
 import json
 import argparse
 import logging
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import List, Dict, Any, Optional
 
@@ -78,8 +78,15 @@ class PipelineDiarioOrquestrador:
           Fechamento -> Embeddings -> DBSCAN -> Score -> Top 5 -> LLM/Sentimento/Polymarket -> Salvar no Banco.
         """
         inicio_tempo = time.perf_counter()
-        data_hoje = data_edicao_override or datetime.now().strftime("%d/%m/%Y")
-        data_iso = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        if data_edicao_override:
+            try:
+                data_obj = date.fromisoformat(data_edicao_override)
+            except ValueError:
+                data_obj = datetime.strptime(data_edicao_override, "%d/%m/%Y").date()
+        else:
+            data_obj = datetime.now().date()
+        data_hoje = data_obj.strftime("%d/%m/%Y")
+        data_iso = data_obj.isoformat()
 
         logger.info("================================================================")
         logger.info("  PIPELINE DIÁRIO MASTER — THE AGRO NEWS (Edição: %s)", data_hoje)
